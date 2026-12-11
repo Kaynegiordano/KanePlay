@@ -178,10 +178,6 @@ ApplicationWindow {
                 SystemProperties.hasHardwareAccelerationChanged.connect(hasHardwareAccelerationChanged)
                 SystemProperties.unmappedGamepadsChanged.connect(hasUnmappedGamepadsChanged)
             }
-
-            // Hardware acceleration and unmapped gamepads are checked asynchronously
-            SystemProperties.hasHardwareAccelerationChanged.connect(hasHardwareAccelerationChanged)
-            SystemProperties.unmappedGamepadsChanged.connect(hasUnmappedGamepadsChanged)
             if (embedded) capabilityTimer.start()
             else SystemProperties.startAsyncLoad()
         }
