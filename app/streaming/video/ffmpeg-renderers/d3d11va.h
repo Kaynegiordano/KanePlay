@@ -17,6 +17,7 @@ extern "C" {
 #include <wrl/wrappers/corewrappers.h>
 
 #include <memory>
+#include <vector>
 
 #include <QStringList>
 

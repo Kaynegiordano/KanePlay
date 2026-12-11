@@ -10,6 +10,10 @@
 #include <QProcess>
 #include <QCoreApplication>
 #include <QScopeGuard>
+#include <QSysInfo>
+#include <QTextStream>
+
+#include <utility>
 
 #ifdef Q_OS_WIN32
 #define WIN32_LEAN_AND_MEAN

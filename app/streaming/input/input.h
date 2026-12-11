@@ -5,6 +5,9 @@
 
 #include "SDL_compat.h"
 
+#include <QSet>
+#include <QStringList>
+
 // Posted by the gamepad combo timer, handled on the main thread
 #define SDL_CODE_GAMEPAD_COMBO_TIMEOUT 106
 
@@ -42,11 +45,11 @@ struct GamepadState {
     bool emulatedClickpadButtonDown;
 
 #if SDL_VERSION_ATLEAST(2, 0, 14)
-    uint8_t gyroReportPeriodMs;
+    uint16_t gyroReportPeriodMs;
     float lastGyroEventData[SDL_arraysize(SDL_ControllerSensorEvent::data)];
     uint32_t lastGyroEventTime;
 
-    uint8_t accelReportPeriodMs;
+    uint16_t accelReportPeriodMs;
     float lastAccelEventData[SDL_arraysize(SDL_ControllerSensorEvent::data)];
     uint32_t lastAccelEventTime;
 #endif

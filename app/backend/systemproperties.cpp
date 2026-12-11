@@ -7,6 +7,8 @@
 #include <QFileInfo>
 #include <QProcess>
 #include <QSettings>
+#include <QSysInfo>
+#include <QThread>
 #include <QUrl>
 
 #include <climits>

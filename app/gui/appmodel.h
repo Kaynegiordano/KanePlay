@@ -6,6 +6,7 @@
 
 #include <QAbstractListModel>
 #include <QSet>
+#include <QVector>
 
 class AppModel : public QAbstractListModel
 {

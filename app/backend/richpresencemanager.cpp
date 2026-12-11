@@ -2,6 +2,8 @@
 
 #include <QDebug>
 
+#include <time.h>
+
 // Discord application of KanePlay, empty while there is none
 #define KANEPLAY_DISCORD_APP_ID ""
 

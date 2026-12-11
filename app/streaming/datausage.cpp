@@ -31,17 +31,17 @@ uint64_t DataUsage::sample()
 {
     uint64_t total = 0;
 
-    const RTP_VIDEO_STATS* video = LiGetRTPVideoStats();
-    if (video != nullptr) {
-        total += ((uint64_t)video->packetCountVideo + video->packetCountFec) * (s_PacketSize + PACKET_OVERHEAD);
-    }
+    RTP_VIDEO_STATS video = {};
+    LiGetRTPVideoStats(&video);
+    total += ((uint64_t)video.packetCountVideo + video.packetCountFec) * (s_PacketSize + PACKET_OVERHEAD);
 
     // FEC packets of the audio are as large as its data packets
     uint64_t audioPackets = s_AudioPackets;
     if (audioPackets != 0) {
         uint64_t audioPayload = s_AudioPayloadBytes;
-        const RTP_AUDIO_STATS* audio = LiGetRTPAudioStats();
-        uint64_t fecPackets = audio != nullptr ? audio->packetCountFec : 0;
+        RTP_AUDIO_STATS audio = {};
+        LiGetRTPAudioStats(&audio);
+        uint64_t fecPackets = audio.packetCountFec;
         total += audioPayload + audioPayload * fecPackets / audioPackets + (audioPackets + fecPackets) * PACKET_OVERHEAD;
     }
 

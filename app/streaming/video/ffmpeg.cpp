@@ -1,8 +1,13 @@
-#include <Limelight.h>
 #include "ffmpeg.h"
+#include <Limelight.h>
 #include "utils.h"
 #include "streaming/session.h"
 #include "streaming/datausage.h"
+
+#include <QMap>
+
+#include <stdio.h>
+#include <string.h>
 
 #include <h264_stream.h>
 
@@ -82,13 +87,18 @@ bool FFmpegVideoDecoder::isHdrSupported()
 
 void FFmpegVideoDecoder::setHdrMode(bool enabled)
 {
+    m_FrontendRenderer->acquireRenderLock();
     m_FrontendRenderer->setHdrMode(enabled);
+    m_FrontendRenderer->releaseRenderLock();
 }
 
 bool FFmpegVideoDecoder::notifyWindowChanged(PWINDOW_STATE_CHANGE_INFO info)
 {
     if (info == nullptr) {
-        return m_FrontendRenderer->notifyWindowChanged(info);
+        m_FrontendRenderer->acquireRenderLock();
+        const bool ret = m_FrontendRenderer->notifyWindowChanged(info);
+        m_FrontendRenderer->releaseRenderLock();
+        return ret;
     }
 
     constexpr uint32_t deferredPacerFlags =
@@ -109,8 +119,10 @@ bool FFmpegVideoDecoder::notifyWindowChanged(PWINDOW_STATE_CHANGE_INFO info)
         m_Pacer->notifyWindowChanged(&pacingInfo);
     }
 
+    m_FrontendRenderer->acquireRenderLock();
     const bool handled =
         m_FrontendRenderer->notifyWindowChanged(info);
+    m_FrontendRenderer->releaseRenderLock();
     if (m_Pacer != nullptr && handled &&
             (originalInfo.stateChangeFlags & deferredPacerFlags) != 0) {
         WINDOW_STATE_CHANGE_INFO pacingInfo = originalInfo;
@@ -323,10 +335,6 @@ void FFmpegVideoDecoder::reset()
     // need to delete in the renderer destructor.
     avcodec_free_context(&m_VideoDecoderCtx);
 
-    if (m_CurrentTestMode != TestMode::TestFrameOnly) {
-        Session::get()->getOverlayManager().setOverlayRenderer(nullptr);
-    }
-
     // If we have a separate frontend renderer, free that first
     if (m_FrontendRenderer != m_BackendRenderer) {
         delete m_FrontendRenderer;
@@ -528,24 +536,6 @@ bool FFmpegVideoDecoder::completeInitialization(const AVCodec* decoder, enum AVP
     m_StreamFps = params->frameRate;
     m_VideoFormat = params->videoFormat;
     m_CurrentTestMode = testMode;
-
-    // Don't bother initializing Pacer if we're not actually going to render
-    if (testMode != TestMode::TestFrameOnly) {
-        m_Pacer = new Pacer(m_FrontendRenderer, &m_ActiveWndVideoStats);
-        bool forcePacing = params->enableVsync && (m_FrontendRenderer->getRendererAttributes() & RENDERER_ATTRIBUTE_FORCE_PACING);
-        if (forcePacing && params->autoFramePacing) {
-            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
-                        "Frame pacing: auto mode unavailable, this renderer always paces frames in exclusive fullscreen");
-        }
-        if (!m_Pacer->initialize(params->window, params->frameRate,
-                                 params->enableFramePacing || forcePacing,
-                                 params->enableVsync,
-                                 params->enableVrr,
-                                 params->vrrDisplayRefreshHz,
-                                 params->autoFramePacing && !forcePacing)) {
-            return false;
-        }
-    }
 
     m_VideoDecoderCtx = avcodec_alloc_context3(decoder);
     if (!m_VideoDecoderCtx) {
@@ -767,11 +757,20 @@ bool FFmpegVideoDecoder::completeInitialization(const AVCodec* decoder, enum AVP
             m_NeedsSpsFixup = false;
         }
 
-        // Tell overlay manager to use this frontend renderer
-        Session::get()->getOverlayManager().setOverlayRenderer(m_FrontendRenderer);
-
-        // Allow the renderer to perform final preparations for rendering
-        m_FrontendRenderer->prepareToRender();
+        m_Pacer = new Pacer(m_FrontendRenderer, &m_ActiveWndVideoStats);
+        bool forcePacing = params->enableVsync && (m_FrontendRenderer->getRendererAttributes() & RENDERER_ATTRIBUTE_FORCE_PACING);
+        if (forcePacing && params->autoFramePacing) {
+            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                        "Frame pacing: auto mode unavailable, this renderer always paces frames in exclusive fullscreen");
+        }
+        if (!m_Pacer->initialize(params->window, params->frameRate,
+                                 params->enableFramePacing || forcePacing,
+                                 params->enableVsync,
+                                 params->enableVrr,
+                                 params->vrrDisplayRefreshHz,
+                                 params->autoFramePacing && !forcePacing)) {
+            return false;
+        }
 
         // Only create the decoder thread when instantiating the decoder for real. It will use APIs from
         // moonlight-common-c that can only be legally called with an established connection.

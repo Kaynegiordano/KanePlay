@@ -2,8 +2,10 @@
 #include "path.h"
 
 #include <QFile>
+#include <QString>
 
 #include <cmath>
+#include <string.h>
 
 using namespace Overlay;
 
@@ -223,6 +225,7 @@ SDL_Color OverlayManager::getOverlayColor(OverlayType type)
 
 void OverlayManager::setOverlayRenderer(IOverlayRenderer* renderer)
 {
+    QWriteLocker lock(&m_OverlayRendererLock);
     m_Renderer = renderer;
 }
 
@@ -235,6 +238,8 @@ void OverlayManager::showMenu(const MenuModel& model)
 
 void OverlayManager::notifyOverlayUpdated(OverlayType type)
 {
+    QReadLocker lock(&m_OverlayRendererLock);
+
     if (m_Renderer == nullptr) {
         return;
     }

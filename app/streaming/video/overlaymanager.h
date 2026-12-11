@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QByteArray>
+#include <QReadWriteLock>
 #include <QString>
 #include <QVector>
 
@@ -85,6 +87,7 @@ private:
     MenuModel m_Menu;
     // Regular, semibold and bold faces of the UI font for the menu
     QByteArray m_MenuFontData[3];
+    QReadWriteLock m_OverlayRendererLock;
 };
 
 }

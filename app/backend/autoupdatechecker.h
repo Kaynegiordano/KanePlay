@@ -4,6 +4,7 @@
 #include <QNetworkAccessManager>
 #include <QFile>
 #include <QCryptographicHash>
+#include <QVector>
 
 class AutoUpdateChecker : public QObject
 {
