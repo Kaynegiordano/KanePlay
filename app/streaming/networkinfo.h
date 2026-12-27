@@ -26,3 +26,21 @@ struct NetworkInfo
 
     static NetworkInfo current();
 };
+
+// KaneMode: RAII guard active only while a stream is running on Windows.
+// Enables Windows WLAN Media Streaming Mode (disabling radio PSM wake jitter),
+// pauses Windows 60-second background Wi-Fi roam scans that stall handheld Wi-Fi
+// adapters for 30-80 ms, and disables Windows 11 EcoQoS timer/CPU throttling on
+// KanePlay so low-power console profiles (10-13 W) keep sub-2 ms decode latency.
+class WifiStreamingGuard
+{
+public:
+    WifiStreamingGuard();
+    ~WifiStreamingGuard();
+
+    WifiStreamingGuard(const WifiStreamingGuard&) = delete;
+    WifiStreamingGuard& operator=(const WifiStreamingGuard&) = delete;
+
+private:
+    void* m_WlanHandle = nullptr;
+};

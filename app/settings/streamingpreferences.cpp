@@ -148,6 +148,13 @@ void StreamingPreferences::reload()
     if (WMUtils::isRunningWayland() && !WMUtils::isGpuSlow()) {
         recommendedFullScreenMode = WindowMode::WM_FULLSCREEN_DESKTOP;
     }
+#ifdef Q_OS_WIN32
+    else if (qEnvironmentVariableIsSet("KANEPLAY_EMBEDDED")) {
+        // Embedded in KaneMode on Windows handhelds: Borderless Flip Model unlocks D3D11 VRR
+        // and instant flicker-free transitions to KaneMode overlays and menus.
+        recommendedFullScreenMode = WindowMode::WM_FULLSCREEN_DESKTOP;
+    }
+#endif
     else {
         recommendedFullScreenMode = WindowMode::WM_FULLSCREEN;
     }
@@ -258,6 +265,40 @@ void StreamingPreferences::reload()
     if (videoCodecConfig == VCC_FORCE_HEVC_HDR_DEPRECATED) {
         videoCodecConfig = VCC_AUTO;
         enableHdr = true;
+    }
+
+    // Embedded in KaneMode: apply optimal Borderless Flip Model + VRR high-refresh handheld
+    // defaults once without overriding any subsequent manual user customization.
+    if (qEnvironmentVariableIsSet("KANEPLAY_EMBEDDED")) {
+        if (!settings.value("kanemodeflipmodel_v1", false).toBool()) {
+            if (windowMode == WindowMode::WM_FULLSCREEN) {
+                windowMode = WindowMode::WM_FULLSCREEN_DESKTOP;
+                settings.setValue(SER_WINDOWMODE, static_cast<int>(windowMode));
+            }
+            settings.setValue("kanemodeflipmodel_v1", true);
+        }
+        if (qEnvironmentVariableIntValue("KANEMODE_VRR") == 1 &&
+                !settings.value("kanemodevrr_v1", false).toBool()) {
+            enableVrr = true;
+            windowMode = WindowMode::WM_FULLSCREEN_DESKTOP;
+            settings.setValue(SER_ENABLEVRR, true);
+            settings.setValue(SER_WINDOWMODE, static_cast<int>(windowMode));
+            if (!settings.contains(SER_AUTORESOLUTION) && width == 1920 && height == 1080) {
+                autoResolution = true;
+                settings.setValue(SER_AUTORESOLUTION, true);
+            }
+            if (!settings.contains(SER_AUTOFPS) && fps == 60) {
+                autoFps = true;
+                settings.setValue(SER_AUTOFPS, true);
+            }
+            // KaneMode manages the APU TDP envelope directly during streaming (10-13 W Silent)
+            // without needing to halve a 120 Hz VRR stream down to 60 FPS on battery.
+            if (!settings.contains(SER_BATTERYSAVER)) {
+                batterySaver = false;
+                settings.setValue(SER_BATTERYSAVER, false);
+            }
+            settings.setValue("kanemodevrr_v1", true);
+        }
     }
 }
 

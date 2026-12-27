@@ -4,6 +4,7 @@
 #include "streaming/streamutils.h"
 #include "streaming/vrrratepolicy.h"
 #include "streaming/losslessscaling.h"
+#include "streaming/networkinfo.h"
 
 // Frame rate cap of the battery saver
 #define BATTERY_SAVER_MAX_FPS 60
@@ -2568,6 +2569,9 @@ void Session::exec()
 
     // Start rich presence to indicate we're in game
     RichPresenceManager presence(*m_Preferences, m_App.name);
+
+    // Enable Wi-Fi low-latency media mode, pause 60 s background roam scans, and prevent EcoQoS throttling
+    WifiStreamingGuard wifiGuard;
 
     // Toggle the stats overlay if requested by the user
     m_OverlayManager.setOverlayState(Overlay::OverlayDebug, m_Preferences->showPerformanceOverlay);

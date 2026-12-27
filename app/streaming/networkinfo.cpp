@@ -1,12 +1,15 @@
 #include "networkinfo.h"
 
 #include <QByteArray>
+#include <QVector>
+#include "SDL_compat.h"
 
 #ifdef Q_OS_WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
 #include <wlanapi.h>
+#include <processthreadsapi.h>
 #endif
 
 #ifdef Q_OS_WIN32
@@ -118,4 +121,111 @@ NetworkInfo NetworkInfo::current()
 #endif
 
     return info;
+}
+
+#ifdef Q_OS_WIN32
+#ifndef PROCESS_POWER_THROTTLING_CURRENT_VERSION
+#define PROCESS_POWER_THROTTLING_CURRENT_VERSION 1
+#endif
+#ifndef PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+#define PROCESS_POWER_THROTTLING_EXECUTION_SPEED 0x1
+#endif
+#ifndef PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION
+#define PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION 0x4
+#endif
+
+namespace {
+struct KmPowerThrottlingState {
+    ULONG Version;
+    ULONG ControlMask;
+    ULONG StateMask;
+};
+}
+#endif
+
+WifiStreamingGuard::WifiStreamingGuard()
+{
+#ifdef Q_OS_WIN32
+    // Prevent Windows 11 EcoQoS from coalescing 1 ms pacer/audio timers or
+    // downclocking decode threads when the console runs in a 10-13 W Silent profile.
+    KmPowerThrottlingState throttling = {};
+    throttling.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+    throttling.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED |
+                             PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+    throttling.StateMask = 0;
+    SetProcessInformation(GetCurrentProcess(),
+                          ProcessPowerThrottling,
+                          &throttling,
+                          sizeof(throttling));
+
+    HANDLE client = nullptr;
+    DWORD version = 0;
+    if (WlanOpenHandle(2, nullptr, &version, &client) != ERROR_SUCCESS || client == nullptr) {
+        return;
+    }
+
+    bool appliedAny = false;
+    PWLAN_INTERFACE_INFO_LIST interfaces = nullptr;
+    if (WlanEnumInterfaces(client, nullptr, &interfaces) == ERROR_SUCCESS && interfaces != nullptr) {
+        for (DWORD i = 0; i < interfaces->dwNumberOfItems; i++) {
+            if (interfaces->InterfaceInfo[i].isState != wlan_interface_state_connected) {
+                continue;
+            }
+            const GUID& guid = interfaces->InterfaceInfo[i].InterfaceGuid;
+            BOOL mediaStreaming = TRUE;
+            BOOL bgScan = FALSE;
+            DWORD rMedia = WlanSetInterface(client, &guid,
+                                            wlan_intf_opcode_media_streaming_mode,
+                                            sizeof(mediaStreaming), &mediaStreaming, nullptr);
+            DWORD rScan = WlanSetInterface(client, &guid,
+                                           wlan_intf_opcode_background_scan_enabled,
+                                           sizeof(bgScan), &bgScan, nullptr);
+            if (rMedia == ERROR_SUCCESS || rScan == ERROR_SUCCESS) {
+                appliedAny = true;
+                SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                            "Wi-Fi low-latency streaming guard active (media mode: %s, background scan paused: %s)",
+                            rMedia == ERROR_SUCCESS ? "yes" : "no",
+                            rScan == ERROR_SUCCESS ? "yes" : "no");
+            }
+        }
+        WlanFreeMemory(interfaces);
+    }
+
+    if (appliedAny) {
+        // Keep the handle open for the session: Windows ties per-client WLAN
+        // overrides to the handle and auto-restores them even on abnormal exit.
+        m_WlanHandle = client;
+    }
+    else {
+        WlanCloseHandle(client, nullptr);
+    }
+#endif
+}
+
+WifiStreamingGuard::~WifiStreamingGuard()
+{
+#ifdef Q_OS_WIN32
+    if (m_WlanHandle != nullptr) {
+        HANDLE client = static_cast<HANDLE>(m_WlanHandle);
+        m_WlanHandle = nullptr;
+        PWLAN_INTERFACE_INFO_LIST interfaces = nullptr;
+        if (WlanEnumInterfaces(client, nullptr, &interfaces) == ERROR_SUCCESS && interfaces != nullptr) {
+            for (DWORD i = 0; i < interfaces->dwNumberOfItems; i++) {
+                const GUID& guid = interfaces->InterfaceInfo[i].InterfaceGuid;
+                BOOL mediaStreaming = FALSE;
+                BOOL bgScan = TRUE;
+                WlanSetInterface(client, &guid,
+                                 wlan_intf_opcode_background_scan_enabled,
+                                 sizeof(bgScan), &bgScan, nullptr);
+                WlanSetInterface(client, &guid,
+                                 wlan_intf_opcode_media_streaming_mode,
+                                 sizeof(mediaStreaming), &mediaStreaming, nullptr);
+            }
+            WlanFreeMemory(interfaces);
+        }
+        WlanCloseHandle(client, nullptr);
+        SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                    "Wi-Fi low-latency streaming guard released");
+    }
+#endif
 }
