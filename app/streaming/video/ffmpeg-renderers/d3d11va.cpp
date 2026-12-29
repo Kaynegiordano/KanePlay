@@ -133,7 +133,8 @@ D3D11VARenderer::~D3D11VARenderer()
                     (unsigned long long)m_FiSkippedGaps,
                     (unsigned long long)m_FiSkippedBacklog);
     }
-    // VFG and AMF work on the render device, so they go first
+    // VFG, XeSS-FG, and AMF work on the render device, so they go first
+    m_XessFg.reset();
     m_Vfg.reset();
     m_AmdFrc.reset();
     m_FrameInterpolator.reset();
@@ -683,29 +684,57 @@ bool D3D11VARenderer::initialize(PDECODER_PARAMETERS params)
     SDL_GetWindowWMInfo(params->window, &info);
     SDL_assert(info.subsystem == SDL_SYSWM_WINDOWS);
 
-    // Always use windowed or borderless windowed mode.. SDL does mode-setting for us in
-    // full-screen exclusive mode (SDL_WINDOW_FULLSCREEN), so this actually works out okay.
-    ComPtr<IDXGISwapChain1> swapChain;
-    hr = m_Factory->CreateSwapChainForHwnd(m_RenderDevice.Get(),
-                                           info.info.win.window,
-                                           &swapChainDesc,
-                                           nullptr,
-                                           nullptr,
-                                           &swapChain);
-
-    if (FAILED(hr)) {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
-                     "IDXGIFactory::CreateSwapChainForHwnd() failed: %x",
-                     hr);
-        return false;
+    // Optional Intel XeSS-FG 2x + XeLL D3D12 proxy swapchain (used when explicitly selected,
+    // or automatically as zero-download engine when Veyra VFG weights aren't installed yet).
+    const bool wantXessFg = params->enableFrameInterpolation && !params->testOnly &&
+        (params->frameInterpolationEngine == StreamingPreferences::FIE_XESS || !D3D11Vfg::isRuntimePresent()) &&
+        D3D11XessFg::isRuntimePresent();
+    if (wantXessFg) {
+        const int refreshRate = StreamUtils::getDisplayRefreshRate(params->window);
+        const bool isExclusiveFs = (SDL_GetWindowFlags(params->window) & SDL_WINDOW_FULLSCREEN_DESKTOP) == SDL_WINDOW_FULLSCREEN;
+        if (params->frameRate > 0 && refreshRate * 10 >= params->frameRate * 18 && !isExclusiveFs) {
+            auto xess = std::make_unique<D3D11XessFg>();
+            if (xess->initialize(m_RenderDevice.Get(), m_RenderDeviceContext.Get(),
+                                 m_Factory.Get(), info.info.win.window, swapChainDesc,
+                                 params->vfgFlowResolution, params->frameRate)) {
+                m_XessFg = std::move(xess);
+            }
+            else {
+                SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                            "Frame interpolation: Intel XeSS-FG unavailable, falling back to D3D11 swapchain");
+            }
+        }
+        else if (isExclusiveFs) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                        "Frame interpolation: Intel XeSS-FG requires borderless or windowed mode, falling back");
+        }
     }
 
-    hr = swapChain.As(&m_SwapChain);
-    if (FAILED(hr)) {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
-                     "IDXGISwapChain::QueryInterface(IDXGISwapChain4) failed: %x",
-                     hr);
-        return false;
+    if (!m_XessFg) {
+        // Always use windowed or borderless windowed mode.. SDL does mode-setting for us in
+        // full-screen exclusive mode (SDL_WINDOW_FULLSCREEN), so this actually works out okay.
+        ComPtr<IDXGISwapChain1> swapChain;
+        hr = m_Factory->CreateSwapChainForHwnd(m_RenderDevice.Get(),
+                                               info.info.win.window,
+                                               &swapChainDesc,
+                                               nullptr,
+                                               nullptr,
+                                               &swapChain);
+
+        if (FAILED(hr)) {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                         "IDXGIFactory::CreateSwapChainForHwnd() failed: %x",
+                         hr);
+            return false;
+        }
+
+        hr = swapChain.As(&m_SwapChain);
+        if (FAILED(hr)) {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                         "IDXGISwapChain::QueryInterface(IDXGISwapChain4) failed: %x",
+                         hr);
+            return false;
+        }
     }
 
     // Disable Alt+Enter, PrintScreen, and window message snooping. This makes
@@ -757,7 +786,7 @@ bool D3D11VARenderer::initialize(PDECODER_PARAMETERS params)
     }
 
     // Frame interpolation is optional, the stream just plays at its own rate without it
-    if (params->enableFrameInterpolation && !params->testOnly) {
+    if (params->enableFrameInterpolation && !params->testOnly && !m_XessFg) {
         initializeFrameInterpolation();
     }
 
@@ -903,6 +932,11 @@ void D3D11VARenderer::renderFrame(AVFrame* frame)
         return;
     }
 
+    if (m_XessFg) {
+        renderXessFgFrame(frame);
+        return;
+    }
+
     if (m_FrameInterpolator) {
         if (!Session::get()->isFrameInterpolationPaused()) {
             renderInterpolatedFrame(frame);
@@ -958,6 +992,80 @@ void D3D11VARenderer::renderFrame(AVFrame* frame)
         // The card may have been removed or crashed. Reset the decoder.
         queueRenderDeviceReset();
         return;
+    }
+}
+
+void D3D11VARenderer::renderXessFgFrame(AVFrame* frame)
+{
+    bool consecutive = true;
+    if (frame->pts != AV_NOPTS_VALUE && m_FiLastPts != AV_NOPTS_VALUE && m_DecoderParams.frameRate > 0) {
+        int32_t delta = (int32_t)((uint32_t)frame->pts - (uint32_t)m_FiLastPts);
+        int32_t expected = 90000 / m_DecoderParams.frameRate;
+        consecutive = delta > expected / 2 && delta < expected * 5 / 2;
+    }
+    else if (frame->pts == AV_NOPTS_VALUE) {
+        consecutive = false;
+    }
+    m_FiLastPts = frame->pts;
+
+    const bool enableFg = !Session::get()->isFrameInterpolationPaused();
+    if (!consecutive) {
+        m_XessFg->reset();
+        m_FiSkippedGaps++;
+    }
+
+    if (m_DecodeDevice == m_RenderDevice) {
+        lockContext(this);
+    }
+
+    ID3D11RenderTargetView* target = m_XessFg->d3d11RenderTargetView();
+    if (target == nullptr) {
+        if (m_DecodeDevice == m_RenderDevice) {
+            unlockContext(this);
+        }
+        queueRenderDeviceReset();
+        return;
+    }
+
+    const float clearColor[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    m_RenderDeviceContext->ClearRenderTargetView(target, clearColor);
+    m_RenderDeviceContext->OMSetRenderTargets(1, &target, nullptr);
+    setDisplayViewport();
+
+    renderVideo(frame);
+    for (int i = 0; i < Overlay::OverlayMax; i++) {
+        renderOverlay((Overlay::OverlayType)i);
+    }
+
+    ID3D11RenderTargetView* nullTarget = nullptr;
+    m_RenderDeviceContext->OMSetRenderTargets(1, &nullTarget, nullptr);
+
+    updateSwapChainColorSpace(frame);
+    const uint64_t signalVal = m_XessFg->signalFrameReadyD3D11();
+
+    if (m_DecodeDevice == m_RenderDevice) {
+        unlockContext(this);
+    }
+
+    m_FiDecodedFrames++;
+
+    SDL_Rect src = { 0, 0, frame->width, frame->height };
+    SDL_Rect dst = { 0, 0, m_DisplayWidth, m_DisplayHeight };
+    StreamUtils::scaleSourceToDestinationSurface(&src, &dst);
+    RECT videoRect = { dst.x, dst.y, dst.x + dst.w, dst.y + dst.h };
+
+    const bool isHdr = (frame->color_trc == AVCOL_TRC_SMPTE2084);
+    const float frameMs = m_DecoderParams.frameRate > 0 ? (1000.0f / (float)m_DecoderParams.frameRate) : 16.67f;
+    const UINT syncInterval = (!m_DecoderParams.enableVsync && m_AllowTearing) ? 0u : 1u;
+    const UINT presentFlags = (syncInterval == 0u && m_AllowTearing) ? DXGI_PRESENT_ALLOW_TEARING : 0u;
+
+    HRESULT hr = m_XessFg->presentFrame(signalVal, videoRect, enableFg, !consecutive,
+                                        isHdr, frameMs, syncInterval, presentFlags);
+    if (FAILED(hr)) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                     "XeSS-FG Present() failed: %x",
+                     hr);
+        queueRenderDeviceReset();
     }
 }
 
@@ -1271,7 +1379,15 @@ HRESULT D3D11VARenderer::presentInterpolationFrame(ID3D11ShaderResourceView* fra
 
 const char* D3D11VARenderer::getFrameInterpolationEngine()
 {
-    if (!m_FrameInterpolator || Session::get()->isFrameInterpolationPaused()) {
+    if (Session::get()->isFrameInterpolationPaused()) {
+        return nullptr;
+    }
+    if (m_XessFg) {
+        SDL_snprintf(m_XessEngineName, sizeof(m_XessEngineName), "XeSS-FG 2x, %dp",
+                     m_XessFg->activeFlowHeight());
+        return m_XessEngineName;
+    }
+    if (!m_FrameInterpolator) {
         return nullptr;
     }
     // The engine, and how its frames are paced (see D3D11FiPresenter)
@@ -1289,7 +1405,7 @@ const char* D3D11VARenderer::getFrameInterpolationEngine()
 
 const char* D3D11VARenderer::getFrameInterpolationProblem()
 {
-    if (m_FrameInterpolator) {
+    if (m_XessFg || m_FrameInterpolator) {
         return Session::get()->isFrameInterpolationPaused() ? "PAUSED" : nullptr;
     }
     return m_FiProblem[0] != 0 ? m_FiProblem : "UNAVAILABLE";
@@ -1881,8 +1997,10 @@ bool D3D11VARenderer::notifyWindowChanged(PWINDOW_STATE_CHANGE_INFO stateInfo)
     if (stateInfo->stateChangeFlags & WINDOW_STATE_CHANGE_SIZE) {
         // Resize our swapchain and reconstruct size-dependent resources
 
-        DXGI_SWAP_CHAIN_DESC1 swapchainDesc;
-        m_SwapChain->GetDesc1(&swapchainDesc);
+        DXGI_SWAP_CHAIN_DESC1 swapchainDesc = {};
+        if (m_SwapChain) {
+            m_SwapChain->GetDesc1(&swapchainDesc);
+        }
 
         // Lock the context to avoid concurrent decoding use. This is
         // already synchronized with rendering by the render lock, so
@@ -1915,23 +2033,34 @@ bool D3D11VARenderer::notifyWindowChanged(PWINDOW_STATE_CHANGE_INFO stateInfo)
         m_RenderTargetView.Reset();
         m_RenderDeviceContext->Flush();
 
-        HRESULT hr = m_SwapChain->ResizeBuffers(0, stateInfo->width, stateInfo->height, DXGI_FORMAT_UNKNOWN, swapchainDesc.Flags);
-        if (FAILED(hr)) {
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
-                         "IDXGISwapChain::ResizeBuffers() failed: %x",
-                         hr);
-            if (m_DecodeDevice == m_RenderDevice) {
-                unlockContext(this);
+        if (m_XessFg) {
+            if (!m_XessFg->resize(stateInfo->width, stateInfo->height)) {
+                if (m_DecodeDevice == m_RenderDevice) {
+                    unlockContext(this);
+                }
+                return false;
             }
-            return false;
+            setDisplayViewport();
         }
-
-        // Reset swapchain-dependent resources (RTV, viewport, etc)
-        if (!setupSwapchainDependentResources()) {
-            if (m_DecodeDevice == m_RenderDevice) {
-                unlockContext(this);
+        else {
+            HRESULT hr = m_SwapChain->ResizeBuffers(0, stateInfo->width, stateInfo->height, DXGI_FORMAT_UNKNOWN, swapchainDesc.Flags);
+            if (FAILED(hr)) {
+                SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                             "IDXGISwapChain::ResizeBuffers() failed: %x",
+                             hr);
+                if (m_DecodeDevice == m_RenderDevice) {
+                    unlockContext(this);
+                }
+                return false;
             }
-            return false;
+
+            // Reset swapchain-dependent resources (RTV, viewport, etc)
+            if (!setupSwapchainDependentResources()) {
+                if (m_DecodeDevice == m_RenderDevice) {
+                    unlockContext(this);
+                }
+                return false;
+            }
         }
 
         // A same-monitor mode switch can arrive only as SIZE_CHANGED, so
@@ -2359,22 +2488,15 @@ bool D3D11VARenderer::prepareFrameForPresent(AVFrame* frame)
 void D3D11VARenderer::updateSwapChainColorSpace(AVFrame* frame)
 {
     if (frame->color_trc != m_SwapChainColorTrc) {
-        HRESULT hr;
-        if (frame->color_trc == AVCOL_TRC_SMPTE2084) {
-            hr = m_SwapChain->SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020);
-            if (FAILED(hr)) {
-                SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
-                             "IDXGISwapChain::SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020) failed: %x",
-                             hr);
-            }
-        }
-        else {
-            hr = m_SwapChain->SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709);
-            if (FAILED(hr)) {
-                SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
-                             "IDXGISwapChain::SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709) failed: %x",
-                             hr);
-            }
+        DXGI_COLOR_SPACE_TYPE cs = (frame->color_trc == AVCOL_TRC_SMPTE2084)
+            ? DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020
+            : DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
+        HRESULT hr = m_XessFg ? m_XessFg->setColorSpace(cs)
+                              : (m_SwapChain ? m_SwapChain->SetColorSpace1(cs) : E_FAIL);
+        if (FAILED(hr)) {
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                         "IDXGISwapChain::SetColorSpace1(%d) failed: %x",
+                         (int)cs, hr);
         }
 
         m_SwapChainColorTrc = frame->color_trc;
@@ -2816,6 +2938,11 @@ bool D3D11VARenderer::setupRenderingResources()
 
 bool D3D11VARenderer::setupSwapchainDependentResources()
 {
+    if (m_XessFg) {
+        setDisplayViewport();
+        return true;
+    }
+
     HRESULT hr;
 
     // Create our render target view

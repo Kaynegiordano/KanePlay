@@ -18,6 +18,7 @@
 #include "streaming/losslessscaling.h"
 #ifdef Q_OS_WIN32
 #include "streaming/video/ffmpeg-renderers/d3d11vfg.h"
+#include "streaming/video/ffmpeg-renderers/d3d11xessfg.h"
 #include "path.h"
 #include <QDir>
 #include <QFile>
@@ -151,6 +152,15 @@ SystemProperties::~SystemProperties()
         m_VfgTempScriptPath.clear();
     }
     waitForAsyncLoad();
+}
+
+bool SystemProperties::isXessFgAvailable()
+{
+#ifdef Q_OS_WIN32
+    return D3D11XessFg::isRuntimePresent();
+#else
+    return false;
+#endif
 }
 
 bool SystemProperties::isVfgDirectMlAvailable()

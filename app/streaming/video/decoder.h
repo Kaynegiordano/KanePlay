@@ -55,9 +55,11 @@ typedef struct _DECODER_PARAMETERS {
     int vrrDisplayRefreshHz;
     // Show an interpolated frame between each pair of decoded frames
     bool enableFrameInterpolation;
+    // Preferred built-in frame generation engine (Veyra VFG or Intel XeSS-FG 2x)
+    StreamingPreferences::FrameInterpolationEngine frameInterpolationEngine;
     // Let AMD's driver interpolate (AMF FRC) when available
     bool allowAmdFrameInterpolation;
-    // VFG (Veyra Frame Generation) flow analysis resolution (0 = Auto, or 360/480/540/720)
+    // Motion analysis resolution for VFG / XeSS-FG optical flow (0 = Auto, or 360/480/540/720)
     int vfgFlowResolution;
     bool testOnly;
 } DECODER_PARAMETERS, *PDECODER_PARAMETERS;

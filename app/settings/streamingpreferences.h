@@ -114,6 +114,13 @@ public:
     };
     Q_ENUM(CaptureSysKeysMode);
 
+    enum FrameInterpolationEngine
+    {
+        FIE_VFG = 0,
+        FIE_XESS = 1,
+    };
+    Q_ENUM(FrameInterpolationEngine);
+
     Q_PROPERTY(int width MEMBER width NOTIFY displayModeChanged)
     Q_PROPERTY(int height MEMBER height NOTIFY displayModeChanged)
     Q_PROPERTY(int fps MEMBER fps NOTIFY displayModeChanged)
@@ -137,6 +144,7 @@ public:
     Q_PROPERTY(QString customProfiles MEMBER customProfiles NOTIFY customProfilesChanged)
     Q_PROPERTY(bool onboardingDone MEMBER onboardingDone NOTIFY onboardingDoneChanged)
     Q_PROPERTY(bool frameInterpolation MEMBER frameInterpolation NOTIFY frameInterpolationChanged)
+    Q_PROPERTY(FrameInterpolationEngine frameInterpolationEngine MEMBER frameInterpolationEngine NOTIFY frameInterpolationEngineChanged)
     Q_PROPERTY(bool amdFrameInterpolation MEMBER amdFrameInterpolation NOTIFY amdFrameInterpolationChanged)
     Q_PROPERTY(int vfgFlowResolution MEMBER vfgFlowResolution NOTIFY vfgFlowResolutionChanged)
     Q_PROPERTY(bool autoFramePacing MEMBER autoFramePacing NOTIFY framePacingChanged)
@@ -209,6 +217,7 @@ public:
     QString customProfiles;
     bool onboardingDone;
     bool frameInterpolation;
+    FrameInterpolationEngine frameInterpolationEngine;
     bool amdFrameInterpolation;
     int vfgFlowResolution;
     bool autoFramePacing;
@@ -266,6 +275,7 @@ signals:
     void customProfilesChanged();
     void onboardingDoneChanged();
     void frameInterpolationChanged();
+    void frameInterpolationEngineChanged();
     void amdFrameInterpolationChanged();
     void vfgFlowResolutionChanged();
     void logStreamStatsChanged();

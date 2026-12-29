@@ -324,6 +324,7 @@ bool Session::chooseDecoder(StreamingPreferences::VideoDecoderSelection vds,
     params.enableVrr = enableVrr;
     params.vrrDisplayRefreshHz = vrrDisplayRefreshHz;
     params.enableFrameInterpolation = !testOnly && StreamingPreferences::get()->frameInterpolation;
+    params.frameInterpolationEngine = StreamingPreferences::get()->frameInterpolationEngine;
     params.allowAmdFrameInterpolation = params.enableFrameInterpolation && StreamingPreferences::get()->amdFrameInterpolation;
     params.vfgFlowResolution = StreamingPreferences::get()->vfgFlowResolution;
     params.testOnly = testOnly;
@@ -1121,9 +1122,14 @@ bool Session::initialize(QQuickWindow* qtWindow)
     }
 
     // Lossless Scaling draws over a window, which exclusive fullscreen doesn't allow.
-    // Never combine it with built-in FSR 3.1 frame generation.
+    // Never combine it with built-in frame generation.
     m_UseLosslessScaling = !m_Preferences->frameInterpolation && m_Preferences->losslessScaling && !LosslessScaling::installedExe().isEmpty();
     if (m_UseLosslessScaling) {
+        m_FullScreenFlag = SDL_WINDOW_FULLSCREEN_DESKTOP;
+    }
+
+    // Intel XeSS-FG proxy swapchain does not support exclusive fullscreen; use borderless fullscreen.
+    if (m_Preferences->frameInterpolation && m_FullScreenFlag == SDL_WINDOW_FULLSCREEN) {
         m_FullScreenFlag = SDL_WINDOW_FULLSCREEN_DESKTOP;
     }
 

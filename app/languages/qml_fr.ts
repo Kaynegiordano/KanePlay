@@ -1614,24 +1614,40 @@
         <translation>Génération d’images</translation>
     </message>
     <message>
-        <source>Veyra VFG frame generation</source>
-        <translation>Génération d’images VFG (Veyra)</translation>
+        <source>Built-in frame generation</source>
+        <translation>Génération d’images intégrée</translation>
     </message>
     <message>
-        <source>AI video frame generation (DirectML + HLSL FP16, works on AMD and NVIDIA without game motion vectors)</source>
-        <translation>Génération d’images vidéo IA (DirectML + HLSL FP16, compatible AMD et NVIDIA sans vecteurs du jeu)</translation>
+        <source>Doubles stream smoothness with Veyra VFG (AI DirectML) or Intel XeSS-FG 2× (AMD, Intel &amp; NVIDIA)</source>
+        <translation>Double la fluidité du stream avec Veyra VFG (IA DirectML) ou Intel XeSS-FG 2× (AMD, Intel et NVIDIA)</translation>
     </message>
     <message>
-        <source>VFG analysis scale</source>
-        <translation>Échelle d’analyse VFG</translation>
+        <source>Frame generation engine</source>
+        <translation>Moteur de génération d’images</translation>
+    </message>
+    <message>
+        <source>Veyra VFG gives the sharpest video AI quality; Intel XeSS-FG 2× works out of the box with XeLL pacing on AMD, Intel &amp; NVIDIA</source>
+        <translation>Veyra VFG offre la meilleure netteté IA vidéo ; Intel XeSS-FG 2× fonctionne immédiatement avec XeLL sur AMD, Intel et NVIDIA</translation>
+    </message>
+    <message>
+        <source>Needs built-in frame generation · A turns it on</source>
+        <translation>Nécessite la génération d’images · A pour l’activer</translation>
+    </message>
+    <message>
+        <source>Veyra VFG (AI DirectML · recommended)</source>
+        <translation>Veyra VFG (IA DirectML · recommandé)</translation>
+    </message>
+    <message>
+        <source>Intel XeSS-FG 2× (XeLL · AMD / Intel / NVIDIA)</source>
+        <translation>Intel XeSS-FG 2× (XeLL · AMD / Intel / NVIDIA)</translation>
+    </message>
+    <message>
+        <source>Motion analysis scale</source>
+        <translation>Échelle d’analyse de mouvement</translation>
     </message>
     <message>
         <source>Lower is faster on handhelds (360p for 60 → 120 FPS on ROG Ally); 540p+ is sharper on desktop GPUs</source>
         <translation>Plus bas = plus rapide sur console portable (360p pour 60 → 120 i/s sur ROG Ally) ; 540p+ plus net sur PC fixe</translation>
-    </message>
-    <message>
-        <source>Needs Veyra VFG · A turns it on</source>
-        <translation>Nécessite VFG (Veyra) · A pour l’activer</translation>
     </message>
     <message>
         <source>Auto (recommended)</source>
@@ -1654,6 +1670,10 @@
         <translation>720p (Ultra)</translation>
     </message>
     <message>
+        <source>Veyra VFG neural model</source>
+        <translation>Modèle neuronal Veyra VFG</translation>
+    </message>
+    <message>
         <source>Downloading official NVIDIA VFG weights (%1 %)…</source>
         <translation>Téléchargement du modèle officiel NVIDIA VFG (%1 %)…</translation>
     </message>
@@ -1662,8 +1682,8 @@
         <translation>Échec du téléchargement : %1</translation>
     </message>
     <message>
-        <source>Download the official VFG neural model (~185 MB, verified by SHA-256) to enable Veyra frame generation</source>
-        <translation>Télécharge le modèle neuronal officiel VFG (~185 Mo, vérifié par SHA-256) pour activer la génération d’images Veyra</translation>
+        <source>Download the official VFG neural model (~185 MB, verified by SHA-256) to unlock Veyra VFG alongside Intel XeSS-FG</source>
+        <translation>Télécharge le modèle neuronal officiel VFG (~185 Mo, vérifié par SHA-256) pour débloquer Veyra VFG en plus d’Intel XeSS-FG</translation>
     </message>
     <message>
         <source>Installing… %1 %</source>

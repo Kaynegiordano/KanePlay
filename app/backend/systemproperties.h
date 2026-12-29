@@ -54,13 +54,15 @@ public:
     Q_INVOKABLE void waitForAsyncLoad();
     Q_INVOKABLE void refreshDisplays();
 
-    // Built-in Veyra VFG (FGX_Medium DirectML + HLSL SM 6.6) availability & 1-click installer
+    // Built-in Veyra VFG (FGX_Medium DirectML + HLSL SM 6.6) & Intel XeSS-FG 2x availability
+    Q_PROPERTY(bool xessFgAvailable READ isXessFgAvailable CONSTANT)
     Q_PROPERTY(bool vfgDirectMlAvailable READ isVfgDirectMlAvailable CONSTANT)
     Q_PROPERTY(bool vfgWeightsInstalled READ isVfgWeightsInstalled NOTIFY vfgStateChanged)
     Q_PROPERTY(bool vfgInstalling MEMBER m_VfgInstalling NOTIFY vfgStateChanged)
     Q_PROPERTY(int vfgInstallProgress MEMBER m_VfgInstallProgress NOTIFY vfgStateChanged)
     Q_PROPERTY(QString vfgInstallError MEMBER m_VfgInstallError NOTIFY vfgStateChanged)
 
+    Q_INVOKABLE bool isXessFgAvailable();
     Q_INVOKABLE bool isVfgDirectMlAvailable();
     Q_INVOKABLE bool isVfgWeightsInstalled();
     Q_INVOKABLE bool isVfgAvailable();

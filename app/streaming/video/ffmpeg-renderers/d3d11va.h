@@ -3,6 +3,7 @@
 #include "d3d11frameinterpolator.h"
 #include "d3d11amffrc.h"
 #include "d3d11vfg.h"
+#include "d3d11xessfg.h"
 #include "d3d11fipresenter.h"
 #include "ivrrframepresenter.h"
 #include "renderer.h"
@@ -72,6 +73,7 @@ private:
     void setDisplayViewport();
     bool initializeFrameInterpolation();
     void renderInterpolatedFrame(AVFrame* frame);
+    void renderXessFgFrame(AVFrame* frame);
     void bindFrameInterpolationVertexBuffer(AVFrame* frame);
     void bindVertexBuffer(Microsoft::WRL::ComPtr<ID3D11Buffer>& vertexBuffer, const SDL_FRect& rect, float uMax, float vMax);
     HRESULT presentInterpolationFrame(ID3D11ShaderResourceView* frame, int width, int height, UINT syncInterval, UINT flags);
@@ -178,6 +180,10 @@ private:
     int m_VfgWidth = 0;
     int m_VfgHeight = 0;
     char m_VfgEngineName[48] = {};
+
+    // Intel XeSS-FG 2x + XeLL (D3D12 proxy swapchain + dense GPU optical flow)
+    std::unique_ptr<D3D11XessFg> m_XessFg;
+    char m_XessEngineName[48] = {};
 
     // AMD's frame rate conversion (AMF FRC), fallback when VFG is unavailable
     bool m_TryAmdFrc = false;

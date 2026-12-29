@@ -18,3 +18,8 @@ dxc -T cs_6_0 -E main -O3 -Qstrip_debug -Qstrip_reflect -Fo vfg\VfgAmdMedExactGe
 dxc -T cs_6_0 -E main -O3 -Qstrip_debug -Qstrip_reflect -Fo vfg\VfgAmdMedMidWarp.dxil vfg\VfgAmdMedMidWarp.hlsl
 dxc -T cs_6_0 -E main -O3 -Qstrip_debug -Qstrip_reflect -Fo vfg\VfgAmdMedFinalWarp.dxil vfg\VfgAmdMedFinalWarp.hlsl
 dxc -T cs_6_0 -E main -O3 -Qstrip_debug -Qstrip_reflect -Fo vfg\VfgAmdShotChange.dxil vfg\VfgAmdShotChange.hlsl
+
+dxc -T cs_6_0 -E main -O3 -Qstrip_debug -Qstrip_reflect -Fo xess\XessFlowLuma.dxil xess\XessFlowLuma.hlsl
+dxc -T cs_6_0 -E main -O3 -Qstrip_debug -Qstrip_reflect -Fo xess\XessFlowSearch.dxil xess\XessFlowSearch.hlsl
+dxc -T cs_6_0 -E main -O3 -Qstrip_debug -Qstrip_reflect -Fo xess\XessFlowSmooth.dxil xess\XessFlowSmooth.hlsl
+dxc -T cs_6_0 -E main -O3 -Qstrip_debug -Qstrip_reflect -Fo xess\XessFlowValidate.dxil xess\XessFlowValidate.hlsl

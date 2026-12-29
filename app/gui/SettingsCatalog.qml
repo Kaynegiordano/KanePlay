@@ -441,12 +441,12 @@ QtObject {
                 def: function() { return false }
             },
 
-            // Built-in Veyra VFG (FGX_Medium DirectML + HLSL SM 6.6) and Lossless Scaling option
+            // Built-in frame generation: Veyra VFG (FGX_Medium DirectML + HLSL SM 6.6) & Intel XeSS-FG 2x (XeLL)
             {
                 key: "frameInterpolation", category: "framegen", icon: "layers", type: "bool",
-                label: qsTr("Veyra VFG frame generation"),
-                desc: qsTr("AI video frame generation (DirectML + HLSL FP16, works on AMD and NVIDIA without game motion vectors)"),
-                available: function() { return Qt.platform.os === "windows" && SystemProperties.vfgWeightsInstalled },
+                label: qsTr("Built-in frame generation"),
+                desc: qsTr("Doubles stream smoothness with Veyra VFG (AI DirectML) or Intel XeSS-FG 2× (AMD, Intel & NVIDIA)"),
+                available: function() { return Qt.platform.os === "windows" && (SystemProperties.vfgWeightsInstalled || SystemProperties.xessFgAvailable) },
                 get: function() { return StreamingPreferences.frameInterpolation },
                 set: function(value) {
                     StreamingPreferences.frameInterpolation = value
@@ -455,15 +455,50 @@ QtObject {
                     }
                 },
                 def: function() { return false },
-                companions: ["vfgFlowResolution"]
+                companions: ["frameInterpolationEngine", "vfgFlowResolution"]
+            },
+            {
+                key: "frameInterpolationEngine", category: "framegen", icon: "layers", type: "choice",
+                label: qsTr("Frame generation engine"),
+                desc: qsTr("Veyra VFG gives the sharpest video AI quality; Intel XeSS-FG 2× works out of the box with XeLL pacing on AMD, Intel & NVIDIA"),
+                available: function() { return Qt.platform.os === "windows" && (SystemProperties.vfgWeightsInstalled || SystemProperties.xessFgAvailable) },
+                enabled: function() { return StreamingPreferences.frameInterpolation },
+                locked: function() { return qsTr("Needs built-in frame generation · A turns it on") },
+                unlock: function() {
+                    StreamingPreferences.frameInterpolation = true
+                    if (StreamingPreferences.losslessScaling) {
+                        StreamingPreferences.losslessScaling = false
+                    }
+                },
+                options: function() {
+                    var opts = []
+                    if (SystemProperties.vfgWeightsInstalled) {
+                        opts.push({ label: qsTr("Veyra VFG (AI DirectML · recommended)"), value: StreamingPreferences.FIE_VFG })
+                    }
+                    if (SystemProperties.xessFgAvailable) {
+                        opts.push({ label: qsTr("Intel XeSS-FG 2× (XeLL · AMD / Intel / NVIDIA)"), value: StreamingPreferences.FIE_XESS })
+                    }
+                    return opts
+                },
+                get: function() {
+                    if (!SystemProperties.vfgWeightsInstalled && SystemProperties.xessFgAvailable) {
+                        return StreamingPreferences.FIE_XESS
+                    }
+                    if (!SystemProperties.xessFgAvailable && SystemProperties.vfgWeightsInstalled) {
+                        return StreamingPreferences.FIE_VFG
+                    }
+                    return StreamingPreferences.frameInterpolationEngine
+                },
+                set: function(value) { StreamingPreferences.frameInterpolationEngine = value },
+                def: function() { return SystemProperties.vfgWeightsInstalled ? StreamingPreferences.FIE_VFG : StreamingPreferences.FIE_XESS }
             },
             {
                 key: "vfgFlowResolution", category: "framegen", icon: "gauge", type: "choice",
-                label: qsTr("VFG analysis scale"),
+                label: qsTr("Motion analysis scale"),
                 desc: qsTr("Lower is faster on handhelds (360p for 60 → 120 FPS on ROG Ally); 540p+ is sharper on desktop GPUs"),
-                available: function() { return Qt.platform.os === "windows" && SystemProperties.vfgWeightsInstalled },
+                available: function() { return Qt.platform.os === "windows" && (SystemProperties.vfgWeightsInstalled || SystemProperties.xessFgAvailable) },
                 enabled: function() { return StreamingPreferences.frameInterpolation },
-                locked: function() { return qsTr("Needs Veyra VFG · A turns it on") },
+                locked: function() { return qsTr("Needs built-in frame generation · A turns it on") },
                 unlock: function() {
                     StreamingPreferences.frameInterpolation = true
                     if (StreamingPreferences.losslessScaling) {
@@ -485,14 +520,14 @@ QtObject {
             },
             {
                 key: "installVfgWeights", category: "framegen", icon: "layers", type: "action",
-                label: qsTr("Veyra VFG frame generation"),
+                label: qsTr("Veyra VFG neural model"),
                 desc: SystemProperties.vfgWeightsInstalled
                       ? ""
                       : (SystemProperties.vfgInstalling
                          ? qsTr("Downloading official NVIDIA VFG weights (%1 %)…").arg(SystemProperties.vfgInstallProgress)
                          : (SystemProperties.vfgInstallError !== ""
                             ? qsTr("Download failed: %1").arg(SystemProperties.vfgInstallError)
-                            : qsTr("Download the official VFG neural model (~185 MB, verified by SHA-256) to enable Veyra frame generation"))),
+                            : qsTr("Download the official VFG neural model (~185 MB, verified by SHA-256) to unlock Veyra VFG alongside Intel XeSS-FG"))),
                 actionLabel: SystemProperties.vfgInstalling
                              ? qsTr("Installing… %1 %").arg(SystemProperties.vfgInstallProgress)
                              : qsTr("Install VFG"),
@@ -919,7 +954,7 @@ QtObject {
     readonly property var profileKeys: [
         "autoResolution", "width", "height", "autoFps", "fps",
         "autoAdjustBitrate", "bitrateKbps", "videoCodecConfig", "enableHdr", "enableVsync", "framePacing",
-        "enableVrr", "frameInterpolation", "vfgFlowResolution", "enableYUV444", "audioConfig", "absoluteMouseMode", "gameOptimizations"
+        "enableVrr", "frameInterpolation", "frameInterpolationEngine", "vfgFlowResolution", "enableYUV444", "audioConfig", "absoluteMouseMode", "gameOptimizations"
     ]
 
     // Applied through setResolution(), setFps() and the bitrate rules

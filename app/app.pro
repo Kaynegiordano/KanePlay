@@ -434,6 +434,7 @@ win32:!winrt {
         streaming/video/ffmpeg-renderers/vfgweights.cpp \
         streaming/video/ffmpeg-renderers/vfgdmlgraph.cpp \
         streaming/video/ffmpeg-renderers/d3d11vfg.cpp \
+        streaming/video/ffmpeg-renderers/d3d11xessfg.cpp \
         streaming/video/ffmpeg-renderers/d3d11fipresenter.cpp \
         streaming/video/ffmpeg-renderers/pacer/dxvsyncsource.cpp
 
@@ -445,6 +446,7 @@ win32:!winrt {
         streaming/video/ffmpeg-renderers/vfgweights.h \
         streaming/video/ffmpeg-renderers/vfgdmlgraph.h \
         streaming/video/ffmpeg-renderers/d3d11vfg.h \
+        streaming/video/ffmpeg-renderers/d3d11xessfg.h \
         streaming/video/ffmpeg-renderers/d3d11fipresenter.h \
         streaming/video/ffmpeg-renderers/pacer/dxvsyncsource.h
 }

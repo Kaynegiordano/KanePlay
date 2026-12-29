@@ -44,6 +44,7 @@
 #define SER_CUSTOMPROFILES "customprofiles"
 #define SER_ONBOARDINGDONE "onboardingdone"
 #define SER_FRAMEINTERPOLATION "frameinterpolation"
+#define SER_FRAMEINTERPOLATIONENGINE "frameinterpolationengine"
 #define SER_AMDFRAMEINTERPOLATION "amdframeinterpolation"
 #define SER_VFGFLOWRESOLUTION "vfgflowresolution"
 #define SER_LOGSTREAMSTATS "logstreamstats"
@@ -183,8 +184,12 @@ void StreamingPreferences::reload()
     lastPcUuid = settings.value(SER_LASTPCUUID).toString();
     customProfiles = settings.value(SER_CUSTOMPROFILES, "[]").toString();
     onboardingDone = settings.value(SER_ONBOARDINGDONE, false).toBool();
-    // Built-in Veyra VFG frame generation (DirectML + HLSL SM 6.6, AMD & NVIDIA)
+    // Built-in frame generation: Veyra VFG (DirectML + HLSL SM 6.6) or Intel XeSS-FG 2x (D3D12 + XeLL)
     frameInterpolation = settings.value(SER_FRAMEINTERPOLATION, false).toBool();
+    frameInterpolationEngine = static_cast<FrameInterpolationEngine>(
+        qBound(static_cast<int>(FIE_VFG),
+               settings.value(SER_FRAMEINTERPOLATIONENGINE, static_cast<int>(FIE_VFG)).toInt(),
+               static_cast<int>(FIE_XESS)));
     amdFrameInterpolation = settings.value(SER_AMDFRAMEINTERPOLATION, true).toBool();
     vfgFlowResolution = settings.value(SER_VFGFLOWRESOLUTION, 0).toInt();
     logStreamStats = settings.value(SER_LOGSTREAMSTATS, false).toBool();
@@ -401,6 +406,7 @@ void StreamingPreferences::save()
     settings.setValue(SER_CUSTOMPROFILES, customProfiles);
     settings.setValue(SER_ONBOARDINGDONE, onboardingDone);
     settings.setValue(SER_FRAMEINTERPOLATION, frameInterpolation);
+    settings.setValue(SER_FRAMEINTERPOLATIONENGINE, static_cast<int>(frameInterpolationEngine));
     settings.setValue(SER_AMDFRAMEINTERPOLATION, amdFrameInterpolation);
     settings.setValue(SER_VFGFLOWRESOLUTION, vfgFlowResolution);
     settings.setValue(SER_LOGSTREAMSTATS, logStreamStats);
