@@ -116,17 +116,6 @@ bool D3D11FrameInterpolator::initialize(ID3D11Device* device, ID3D11DeviceContex
     }
 
     {
-        QByteArray bytecode = Path::readDataFile("d3d11_fi_motion_export_cs.fxc");
-        hr = m_Device->CreateComputeShader(bytecode.constData(), bytecode.length(), nullptr, &m_MotionExportShader);
-        if (FAILED(hr)) {
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
-                         "ID3D11Device::CreateComputeShader(motion_export) failed: %x",
-                         hr);
-            return false;
-        }
-    }
-
-    {
         QByteArray bytecode = Path::readDataFile("d3d11_fi_interp_pixel.fxc");
         hr = m_Device->CreatePixelShader(bytecode.constData(), bytecode.length(), nullptr, &m_InterpolateShader);
         if (FAILED(hr)) {
@@ -529,42 +518,6 @@ void D3D11FrameInterpolator::drawInterpolated(float phase)
 
     ID3D11ShaderResourceView* nullViews[ARRAYSIZE(inputs)] = {};
     m_Context->PSSetShaderResources(0, ARRAYSIZE(inputs), nullViews);
-}
-
-void D3D11FrameInterpolator::exportMotionVectors(ID3D11UnorderedAccessView* motionOut)
-{
-    if (!m_MotionExportShader || !motionOut || m_Width <= 0 || m_Height <= 0) {
-        return;
-    }
-
-    if (m_ValidFrames < 2) {
-        const float zero[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-        m_Context->ClearUnorderedAccessViewFloat(motionOut, zero);
-        return;
-    }
-
-    Frame& curr = m_Frames[m_CurrentFrame];
-    Frame& prev = m_Frames[m_CurrentFrame ^ 1];
-    ID3D11ShaderResourceView* inputs[5] = {
-        prev.rgbView.Get(),
-        curr.rgbView.Get(),
-        m_FinalFields[m_CurrentField].view.Get(),
-        prev.lumaViews[0].Get(),
-        curr.lumaViews[0].Get(),
-    };
-    ID3D11ShaderResourceView* nullViews[5] = {};
-    ID3D11UnorderedAccessView* nullTarget = nullptr;
-
-    m_Context->CSSetShader(m_MotionExportShader.Get(), nullptr, 0);
-    m_Context->CSSetSamplers(0, 1, m_Sampler.GetAddressOf());
-    m_Context->CSSetShaderResources(0, ARRAYSIZE(inputs), inputs);
-    m_Context->CSSetUnorderedAccessViews(0, 1, &motionOut, nullptr);
-    m_Context->CSSetConstantBuffers(0, 1, m_InterpolateConstants.GetAddressOf());
-    m_Context->Dispatch((m_Width + 7) / 8, (m_Height + 7) / 8, 1);
-
-    m_Context->CSSetUnorderedAccessViews(0, 1, &nullTarget, nullptr);
-    m_Context->CSSetShaderResources(0, ARRAYSIZE(inputs), nullViews);
-    m_Context->CSSetShader(nullptr, nullptr, 0);
 }
 
 void D3D11FrameInterpolator::drawCurrent()

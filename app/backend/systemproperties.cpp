@@ -17,7 +17,11 @@
 #include "streaming/streamutils.h"
 #include "streaming/losslessscaling.h"
 #ifdef Q_OS_WIN32
-#include "streaming/video/ffmpeg-renderers/d3d11fsrfg.h"
+#include "streaming/video/ffmpeg-renderers/d3d11vfg.h"
+#include "path.h"
+#include <QDir>
+#include <QFile>
+#include <QStandardPaths>
 #endif
 
 #ifdef Q_OS_WIN32
@@ -136,13 +140,127 @@ SystemProperties::SystemProperties()
 
 SystemProperties::~SystemProperties()
 {
+    if (m_VfgInstallProcess) {
+        m_VfgInstallProcess->kill();
+        m_VfgInstallProcess->waitForFinished(1000);
+        m_VfgInstallProcess->deleteLater();
+        m_VfgInstallProcess = nullptr;
+    }
+    if (!m_VfgTempScriptPath.isEmpty()) {
+        QFile::remove(m_VfgTempScriptPath);
+        m_VfgTempScriptPath.clear();
+    }
     waitForAsyncLoad();
 }
 
-bool SystemProperties::isFsrFrameGenAvailable()
+bool SystemProperties::isVfgDirectMlAvailable()
 {
 #ifdef Q_OS_WIN32
-    return D3D11FsrFg::isRuntimePresent();
+    return D3D11Vfg::isDirectMlPresent();
+#else
+    return false;
+#endif
+}
+
+bool SystemProperties::isVfgWeightsInstalled()
+{
+#ifdef Q_OS_WIN32
+    return D3D11Vfg::isRuntimePresent();
+#else
+    return false;
+#endif
+}
+
+bool SystemProperties::isVfgAvailable()
+{
+    return isVfgWeightsInstalled();
+}
+
+bool SystemProperties::installVfgWeights()
+{
+#ifdef Q_OS_WIN32
+    if (m_VfgInstalling) {
+        return true;
+    }
+    if (D3D11Vfg::isRuntimePresent()) {
+        emit vfgStateChanged();
+        return true;
+    }
+    QByteArray scriptBytes = Path::readDataFile("install-vfg-weights.ps1");
+    if (scriptBytes.isEmpty()) {
+        m_VfgInstallError = QStringLiteral("Installer script missing");
+        emit vfgStateChanged();
+        return false;
+    }
+
+    QString tempDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+    QDir().mkpath(tempDir);
+    m_VfgTempScriptPath = QDir(tempDir).filePath(QStringLiteral("kaneplay-install-vfg.ps1"));
+    QFile f(m_VfgTempScriptPath);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        m_VfgInstallError = QStringLiteral("Cannot write temporary installer script");
+        emit vfgStateChanged();
+        return false;
+    }
+    f.write(scriptBytes);
+    f.close();
+
+    m_VfgInstalling = true;
+    m_VfgInstallProgress = 1;
+    m_VfgInstallError.clear();
+    emit vfgStateChanged();
+
+    m_VfgInstallProcess = new QProcess(this);
+    m_VfgInstallProcess->setProcessChannelMode(QProcess::MergedChannels);
+
+    connect(m_VfgInstallProcess, &QProcess::readyReadStandardOutput, this, [this]() {
+        if (!m_VfgInstallProcess) return;
+        const QString out = QString::fromUtf8(m_VfgInstallProcess->readAllStandardOutput());
+        const QStringList lines = out.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        for (const QString& raw : lines) {
+            const QString line = raw.trimmed();
+            if (line.startsWith(QLatin1String("PROGRESS "))) {
+                bool ok = false;
+                int pct = line.mid(9).toInt(&ok);
+                if (ok && pct >= 0 && pct <= 100 && pct != m_VfgInstallProgress) {
+                    m_VfgInstallProgress = pct;
+                    emit vfgStateChanged();
+                }
+            }
+        }
+    });
+
+    connect(m_VfgInstallProcess, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+            this, [this](int exitCode, QProcess::ExitStatus exitStatus) {
+        if (m_VfgInstallProcess) {
+            const QString tail = QString::fromUtf8(m_VfgInstallProcess->readAllStandardOutput()).trimmed();
+            if (exitStatus != QProcess::NormalExit || exitCode != 0) {
+                m_VfgInstallError = tail.isEmpty() ? QStringLiteral("Download failed") : tail.section(QLatin1Char('\n'), -1);
+                SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "VFG weights installer failed (%d): %s",
+                             exitCode, m_VfgInstallError.toUtf8().constData());
+            } else {
+                m_VfgInstallProgress = 100;
+                m_VfgInstallError.clear();
+            }
+            m_VfgInstallProcess->deleteLater();
+            m_VfgInstallProcess = nullptr;
+        }
+        if (!m_VfgTempScriptPath.isEmpty()) {
+            QFile::remove(m_VfgTempScriptPath);
+            m_VfgTempScriptPath.clear();
+        }
+        m_VfgInstalling = false;
+        emit vfgStateChanged();
+    });
+
+    QStringList args;
+    args << QStringLiteral("-NoProfile")
+         << QStringLiteral("-NonInteractive")
+         << QStringLiteral("-ExecutionPolicy") << QStringLiteral("Bypass")
+         << QStringLiteral("-WindowStyle") << QStringLiteral("Hidden")
+         << QStringLiteral("-File") << m_VfgTempScriptPath;
+    m_VfgInstallProcess->start(QStringLiteral("powershell.exe"), args);
+    return true;
 #else
     return false;
 #endif

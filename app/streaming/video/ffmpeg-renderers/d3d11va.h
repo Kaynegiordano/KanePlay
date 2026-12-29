@@ -2,7 +2,7 @@
 
 #include "d3d11frameinterpolator.h"
 #include "d3d11amffrc.h"
-#include "d3d11fsrfg.h"
+#include "d3d11vfg.h"
 #include "d3d11fipresenter.h"
 #include "ivrrframepresenter.h"
 #include "renderer.h"
@@ -75,7 +75,8 @@ private:
     void bindFrameInterpolationVertexBuffer(AVFrame* frame);
     void bindVertexBuffer(Microsoft::WRL::ComPtr<ID3D11Buffer>& vertexBuffer, const SDL_FRect& rect, float uMax, float vMax);
     HRESULT presentInterpolationFrame(ID3D11ShaderResourceView* frame, int width, int height, UINT syncInterval, UINT flags);
-    ID3D11ShaderResourceView* interpolateWithFsrFg(AVFrame* frame, bool reset, float elapsedMs);
+    uint64_t submitFrameToVfg(AVFrame* frame);
+    bool dispatchVfgPhase(uint64_t signalVal, float phase, bool reset);
     ID3D11ShaderResourceView* interpolateWithAmdFrc(AVFrame* frame);
     void captureInterpolatorFrame(AVFrame* frame);
     bool initializeVrrPresentReadyFence();
@@ -171,13 +172,14 @@ private:
     // Frame interpolation (shows an extra frame between each pair of decoded frames)
     std::unique_ptr<D3D11FrameInterpolator> m_FrameInterpolator;
 
-    // AMD FidelityFX FSR 3.1 Frame Generation (D3D11 -> D3D12, cross-vendor)
-    bool m_TryFsrFg = false;
-    std::unique_ptr<D3D11FsrFg> m_FsrFg;
-    int m_FsrFgWidth = 0;
-    int m_FsrFgHeight = 0;
+    // Veyra VFG (FGX_Medium, Native DirectML + HLSL SM 6.6 pure FP16, AMD & NVIDIA)
+    bool m_TryVfg = false;
+    std::unique_ptr<D3D11Vfg> m_Vfg;
+    int m_VfgWidth = 0;
+    int m_VfgHeight = 0;
+    char m_VfgEngineName[48] = {};
 
-    // AMD's frame rate conversion (AMF FRC), fallback when FSR 3.1 is unavailable
+    // AMD's frame rate conversion (AMF FRC), fallback when VFG is unavailable
     bool m_TryAmdFrc = false;
     std::unique_ptr<D3D11AmfFrc> m_AmdFrc;
     int m_AmdFrcWidth = 0;

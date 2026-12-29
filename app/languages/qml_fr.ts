@@ -1614,12 +1614,64 @@
         <translation>Génération d’images</translation>
     </message>
     <message>
-        <source>Built-in frame generation (FSR 3.1)</source>
-        <translation>Génération d’images intégrée (FSR 3.1)</translation>
+        <source>Veyra VFG frame generation</source>
+        <translation>Génération d’images VFG (Veyra)</translation>
     </message>
     <message>
-        <source>Doubles the stream frame rate with AMD FidelityFX FSR 3.1 (e.g. 60 → 120 FPS). Works on AMD, NVIDIA and Intel.</source>
-        <translation>Double les images/s du flux avec AMD FidelityFX FSR 3.1 (ex. 60 → 120 i/s). Compatible AMD, NVIDIA et Intel.</translation>
+        <source>AI video frame generation (DirectML + HLSL FP16, works on AMD and NVIDIA without game motion vectors)</source>
+        <translation>Génération d’images vidéo IA (DirectML + HLSL FP16, compatible AMD et NVIDIA sans vecteurs du jeu)</translation>
+    </message>
+    <message>
+        <source>VFG analysis scale</source>
+        <translation>Échelle d’analyse VFG</translation>
+    </message>
+    <message>
+        <source>Lower is faster on handhelds (360p for 60 → 120 FPS on ROG Ally); 540p+ is sharper on desktop GPUs</source>
+        <translation>Plus bas = plus rapide sur console portable (360p pour 60 → 120 i/s sur ROG Ally) ; 540p+ plus net sur PC fixe</translation>
+    </message>
+    <message>
+        <source>Needs Veyra VFG · A turns it on</source>
+        <translation>Nécessite VFG (Veyra) · A pour l’activer</translation>
+    </message>
+    <message>
+        <source>Auto (recommended)</source>
+        <translation>Auto (recommandé)</translation>
+    </message>
+    <message>
+        <source>360p (Fast · handheld 60→120)</source>
+        <translation>360p (Rapide · portable 60→120)</translation>
+    </message>
+    <message>
+        <source>480p (Balanced · 30→60)</source>
+        <translation>480p (Équilibré · 30→60)</translation>
+    </message>
+    <message>
+        <source>540p (High · desktop GPU)</source>
+        <translation>540p (Haute · GPU fixe)</translation>
+    </message>
+    <message>
+        <source>720p (Ultra)</source>
+        <translation>720p (Ultra)</translation>
+    </message>
+    <message>
+        <source>Downloading official NVIDIA VFG weights (%1 %)…</source>
+        <translation>Téléchargement du modèle officiel NVIDIA VFG (%1 %)…</translation>
+    </message>
+    <message>
+        <source>Download failed: %1</source>
+        <translation>Échec du téléchargement : %1</translation>
+    </message>
+    <message>
+        <source>Download the official VFG neural model (~185 MB, verified by SHA-256) to enable Veyra frame generation</source>
+        <translation>Télécharge le modèle neuronal officiel VFG (~185 Mo, vérifié par SHA-256) pour activer la génération d’images Veyra</translation>
+    </message>
+    <message>
+        <source>Installing… %1 %</source>
+        <translation>Installation… %1 %</translation>
+    </message>
+    <message>
+        <source>Install VFG</source>
+        <translation>Installer VFG</translation>
     </message>
     <message>
         <source>Lossless Scaling</source>

@@ -28,27 +28,30 @@ foreach ($AssetName in $Assets) {
     Remove-Item $ArchivePath
 }
 
-# Signed AMD FidelityFX SDK v2.4.0 DX12 runtime DLLs (MIT license) for built-in FSR 3.1 Frame Generation
-$FfxTag = "v2.4.0"
-$FfxDlls = @{
-    "amd_fidelityfx_loader_dx12.dll"          = "E2191D3C0828BE45EB8AFFD4E3EC0378F2293ADC345B772A7170EDCF3B021ECB"
-    "amd_fidelityfx_framegeneration_dx12.dll" = "E6843252F58B0341A0D80F6A20BC0D840643EE95BC48C22CAC08745344577BB6"
-}
+# Microsoft DirectML 1.15.4 redistributable runtime DLL for built-in VFG (Veyra Frame Generation)
+$DmlVersion = "1.15.4"
+$DmlNupkgUrl = "https://www.nuget.org/api/v2/package/Microsoft.AI.DirectML/$DmlVersion"
+$DmlExpectedDllHash = "9C9E6D822561C6C41B90E6994B3E8857CF1D66DBFB1E0C4C799C7C89B4E92DA1"
 $X64LibDir = Join-Path $TargetDir "lib\x64"
 New-Item -ItemType Directory -Force -Path $X64LibDir | Out-Null
-foreach ($kv in $FfxDlls.GetEnumerator()) {
-    $Dst = Join-Path $X64LibDir $kv.Key
-    $Url = "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/$FfxTag/Kits/FidelityFX/signedbin/$($kv.Key)"
-    Write-Host "Downloading $($kv.Key) (FidelityFX $FfxTag)..." -ForegroundColor Cyan
-    curl.exe -s -L -f -o "$Dst" "$Url"
-    if ($LASTEXITCODE -ne 0) {
-        exit $LASTEXITCODE
-    }
-    $Hash = (Get-FileHash -Algorithm SHA256 $Dst).Hash
-    if ($Hash -ne $kv.Value) {
-        Remove-Item $Dst -Force -ErrorAction SilentlyContinue
-        throw "SHA-256 mismatch for $($kv.Key): expected $($kv.Value), got $Hash"
-    }
+$DmlArchive = Join-Path $env:TEMP "microsoft.ai.directml.$DmlVersion.nupkg"
+$DmlExtract = Join-Path $env:TEMP "directml-$DmlVersion-extract"
+Write-Host "Downloading DirectML.dll (Microsoft.AI.DirectML $DmlVersion)..." -ForegroundColor Cyan
+curl.exe -s -L -f -o "$DmlArchive" "$DmlNupkgUrl"
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
+}
+if (Test-Path $DmlExtract) { Remove-Item $DmlExtract -Recurse -Force }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::ExtractToDirectory($DmlArchive, $DmlExtract)
+$DmlDst = Join-Path $X64LibDir "DirectML.dll"
+Copy-Item (Join-Path $DmlExtract "bin\x64-win\DirectML.dll") $DmlDst -Force
+Remove-Item $DmlExtract -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item $DmlArchive -Force -ErrorAction SilentlyContinue
+$Hash = (Get-FileHash -Algorithm SHA256 $DmlDst).Hash
+if ($Hash -ne $DmlExpectedDllHash) {
+    Remove-Item $DmlDst -Force -ErrorAction SilentlyContinue
+    throw "SHA-256 mismatch for DirectML.dll: expected $DmlExpectedDllHash, got $Hash"
 }
 
 Write-Host "Dependencies successfully deployed" -ForegroundColor Green

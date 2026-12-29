@@ -82,7 +82,14 @@
         <file alias="d3d11_fi_pyramid_cs.fxc">shaders/d3d11_fi_pyramid_cs.fxc</file>
         <file alias="d3d11_fi_motion_cs.fxc">shaders/d3d11_fi_motion_cs.fxc</file>
         <file alias="d3d11_fi_filter_cs.fxc">shaders/d3d11_fi_filter_cs.fxc</file>
-        <file alias="d3d11_fi_motion_export_cs.fxc">shaders/d3d11_fi_motion_export_cs.fxc</file>
+        <file alias="vfg_med_preprocess.dxil">shaders/vfg/VfgAmdMedPreprocess.dxil</file>
+        <file alias="vfg_med_window_attn.dxil">shaders/vfg/VfgAmdMedWindowAttn.dxil</file>
+        <file alias="vfg_med_window_attn_sm66.dxil">shaders/vfg/VfgAmdMedWindowAttnSm66.dxil</file>
+        <file alias="vfg_med_exact_gelu.dxil">shaders/vfg/VfgAmdMedExactGelu.dxil</file>
+        <file alias="vfg_med_mid_warp.dxil">shaders/vfg/VfgAmdMedMidWarp.dxil</file>
+        <file alias="vfg_med_final_warp.dxil">shaders/vfg/VfgAmdMedFinalWarp.dxil</file>
+        <file alias="vfg_shot_change.dxil">shaders/vfg/VfgAmdShotChange.dxil</file>
+        <file alias="install-vfg-weights.ps1">res/install-vfg-weights.ps1</file>
         <file alias="vt_renderer.metal">shaders/vt_renderer.metal</file>
     </qresource>
 </RCC>

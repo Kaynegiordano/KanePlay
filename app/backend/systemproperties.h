@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QPoint>
+#include <QProcess>
 #include <QRect>
 #include <QThread>
 
@@ -53,8 +54,17 @@ public:
     Q_INVOKABLE void waitForAsyncLoad();
     Q_INVOKABLE void refreshDisplays();
 
-    // Built-in AMD FidelityFX FSR 3.1 frame generation runtime availability
-    Q_INVOKABLE bool isFsrFrameGenAvailable();
+    // Built-in Veyra VFG (FGX_Medium DirectML + HLSL SM 6.6) availability & 1-click installer
+    Q_PROPERTY(bool vfgDirectMlAvailable READ isVfgDirectMlAvailable CONSTANT)
+    Q_PROPERTY(bool vfgWeightsInstalled READ isVfgWeightsInstalled NOTIFY vfgStateChanged)
+    Q_PROPERTY(bool vfgInstalling MEMBER m_VfgInstalling NOTIFY vfgStateChanged)
+    Q_PROPERTY(int vfgInstallProgress MEMBER m_VfgInstallProgress NOTIFY vfgStateChanged)
+    Q_PROPERTY(QString vfgInstallError MEMBER m_VfgInstallError NOTIFY vfgStateChanged)
+
+    Q_INVOKABLE bool isVfgDirectMlAvailable();
+    Q_INVOKABLE bool isVfgWeightsInstalled();
+    Q_INVOKABLE bool isVfgAvailable();
+    Q_INVOKABLE bool installVfgWeights();
 
     // Frame generation is left to Lossless Scaling, which KanePlay starts.
     // They return false if it can't be found or started.
@@ -70,6 +80,7 @@ signals:
     void rendererAlwaysFullScreenChanged();
     void maximumResolutionChanged();
     void supportsHdrChanged();
+    void vfgStateChanged();
 
 private slots:
     void updateDecoderProperties(bool hasHardwareAcceleration, bool rendererAlwaysFullScreen, QSize maximumResolution, bool supportsHdr);
@@ -106,5 +117,11 @@ private:
     QList<QRect> monitorSafeAreaResolutions;
     QList<int> monitorRefreshRates;
     QList<QPoint> monitorOrigins;
+
+    QProcess* m_VfgInstallProcess = nullptr;
+    QString m_VfgTempScriptPath;
+    bool m_VfgInstalling = false;
+    int m_VfgInstallProgress = 0;
+    QString m_VfgInstallError;
 };
 

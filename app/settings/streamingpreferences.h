@@ -138,6 +138,7 @@ public:
     Q_PROPERTY(bool onboardingDone MEMBER onboardingDone NOTIFY onboardingDoneChanged)
     Q_PROPERTY(bool frameInterpolation MEMBER frameInterpolation NOTIFY frameInterpolationChanged)
     Q_PROPERTY(bool amdFrameInterpolation MEMBER amdFrameInterpolation NOTIFY amdFrameInterpolationChanged)
+    Q_PROPERTY(int vfgFlowResolution MEMBER vfgFlowResolution NOTIFY vfgFlowResolutionChanged)
     Q_PROPERTY(bool autoFramePacing MEMBER autoFramePacing NOTIFY framePacingChanged)
     Q_PROPERTY(bool logStreamStats MEMBER logStreamStats NOTIFY logStreamStatsChanged)
     Q_PROPERTY(bool enableVsync MEMBER enableVsync NOTIFY enableVsyncChanged)
@@ -209,6 +210,7 @@ public:
     bool onboardingDone;
     bool frameInterpolation;
     bool amdFrameInterpolation;
+    int vfgFlowResolution;
     bool autoFramePacing;
     bool logStreamStats;
     bool enableVsync;
@@ -265,6 +267,7 @@ signals:
     void onboardingDoneChanged();
     void frameInterpolationChanged();
     void amdFrameInterpolationChanged();
+    void vfgFlowResolutionChanged();
     void logStreamStatsChanged();
     void enableVsyncChanged();
     void enableVrrChanged();

@@ -325,6 +325,7 @@ bool Session::chooseDecoder(StreamingPreferences::VideoDecoderSelection vds,
     params.vrrDisplayRefreshHz = vrrDisplayRefreshHz;
     params.enableFrameInterpolation = !testOnly && StreamingPreferences::get()->frameInterpolation;
     params.allowAmdFrameInterpolation = params.enableFrameInterpolation && StreamingPreferences::get()->amdFrameInterpolation;
+    params.vfgFlowResolution = StreamingPreferences::get()->vfgFlowResolution;
     params.testOnly = testOnly;
     params.vds = vds;
     params.renderer = renderer;

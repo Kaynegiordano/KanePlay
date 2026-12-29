@@ -45,6 +45,7 @@
 #define SER_ONBOARDINGDONE "onboardingdone"
 #define SER_FRAMEINTERPOLATION "frameinterpolation"
 #define SER_AMDFRAMEINTERPOLATION "amdframeinterpolation"
+#define SER_VFGFLOWRESOLUTION "vfgflowresolution"
 #define SER_LOGSTREAMSTATS "logstreamstats"
 #define SER_FULLSCREEN "fullscreen"
 #define SER_VSYNC "vsync"
@@ -182,9 +183,10 @@ void StreamingPreferences::reload()
     lastPcUuid = settings.value(SER_LASTPCUUID).toString();
     customProfiles = settings.value(SER_CUSTOMPROFILES, "[]").toString();
     onboardingDone = settings.value(SER_ONBOARDINGDONE, false).toBool();
-    // Built-in FSR 3.1 frame generation (AMD FidelityFX, cross-vendor)
+    // Built-in Veyra VFG frame generation (DirectML + HLSL SM 6.6, AMD & NVIDIA)
     frameInterpolation = settings.value(SER_FRAMEINTERPOLATION, false).toBool();
     amdFrameInterpolation = settings.value(SER_AMDFRAMEINTERPOLATION, true).toBool();
+    vfgFlowResolution = settings.value(SER_VFGFLOWRESOLUTION, 0).toInt();
     logStreamStats = settings.value(SER_LOGSTREAMSTATS, false).toBool();
     enableVsync = settings.value(SER_VSYNC, true).toBool();
     enableVrr = settings.value(SER_ENABLEVRR, false).toBool();
@@ -400,6 +402,7 @@ void StreamingPreferences::save()
     settings.setValue(SER_ONBOARDINGDONE, onboardingDone);
     settings.setValue(SER_FRAMEINTERPOLATION, frameInterpolation);
     settings.setValue(SER_AMDFRAMEINTERPOLATION, amdFrameInterpolation);
+    settings.setValue(SER_VFGFLOWRESOLUTION, vfgFlowResolution);
     settings.setValue(SER_LOGSTREAMSTATS, logStreamStats);
     settings.setValue(SER_VSYNC, enableVsync);
     settings.setValue(SER_ENABLEVRR, enableVrr);
