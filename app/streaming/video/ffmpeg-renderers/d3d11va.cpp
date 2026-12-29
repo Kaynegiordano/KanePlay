@@ -134,6 +134,7 @@ D3D11VARenderer::~D3D11VARenderer()
                     (unsigned long long)m_FiSkippedBacklog);
     }
     // AMF works on the render device, so it goes first
+    m_FsrFg.reset();
     m_AmdFrc.reset();
     m_FrameInterpolator.reset();
     m_FiPresenter.reset();
@@ -820,8 +821,10 @@ bool D3D11VARenderer::initializeFrameInterpolation()
     m_FrameInterpolator = std::move(interpolator);
     m_FiPresenter = std::move(presenter);
 
-    // AMD's interpolation needs the video size, so it's set up with the first frame
-    m_TryAmdFrc = m_DecoderParams.allowAmdFrameInterpolation;
+    // Prefer AMD FidelityFX FSR 3.1 Frame Generation (cross-vendor D3D11 -> D3D12),
+    // falling back to AMD AMF FRC or the built-in D3D11 shader if unavailable.
+    m_TryFsrFg = D3D11FsrFg::isRuntimePresent();
+    m_TryAmdFrc = !m_TryFsrFg && m_DecoderParams.allowAmdFrameInterpolation;
 
     if (m_AllowTearing) {
         SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
@@ -964,11 +967,15 @@ void D3D11VARenderer::renderInterpolatedFrame(AVFrame* frame)
     // pause) can't be interpolated. A game running below the stream rate still
     // is, down to 40% of it (24 FPS for a 60 FPS stream).
     bool consecutive = true;
+    float elapsedMs = m_DecoderParams.frameRate > 0 ? 1000.0f / m_DecoderParams.frameRate : 16.6667f;
     if (frame->pts != AV_NOPTS_VALUE && m_FiLastPts != AV_NOPTS_VALUE && m_DecoderParams.frameRate > 0) {
         // 90 kHz RTP timestamps, which wrap around
         int32_t delta = (int32_t)((uint32_t)frame->pts - (uint32_t)m_FiLastPts);
         int32_t expected = 90000 / m_DecoderParams.frameRate;
         consecutive = delta > expected / 2 && delta < expected * 5 / 2;
+        if (consecutive && delta > 0) {
+            elapsedMs = (float)(delta * 1000.0 / 90000.0);
+        }
     }
     else if (frame->pts == AV_NOPTS_VALUE) {
         consecutive = false;
@@ -981,6 +988,9 @@ void D3D11VARenderer::renderInterpolatedFrame(AVFrame* frame)
 
     if (!consecutive) {
         m_FrameInterpolator->reset();
+        if (m_FsrFg) {
+            m_FsrFg->reset();
+        }
         if (m_AmdFrc) {
             m_AmdFrc->reset();
         }
@@ -1014,10 +1024,6 @@ void D3D11VARenderer::renderInterpolatedFrame(AVFrame* frame)
 
     captureInterpolatorFrame(frame);
 
-    // AMD's interpolation works on its own and may take a few milliseconds, so the
-    // context is unlocked meanwhile: the present thread keeps showing frames
-    ID3D11ShaderResourceView* amdFrcOutput = interpolateWithAmdFrc(frame);
-
     // Which frames the display needs until this one: none, one halfway, or
     // several at the moments of its next refreshes (see D3D11FiPresenter)
     float phases[D3D11FiPresenter::k_MaxInterpolated];
@@ -1025,24 +1031,40 @@ void D3D11VARenderer::renderInterpolatedFrame(AVFrame* frame)
     int phaseCount = m_FiPresenter->planFrames(frame->pts, consecutive, phases,
                                                D3D11FiPresenter::k_MaxInterpolated, showDecoded);
 
-    // AMD's interpolation only makes the frame halfway
-    bool useAmdFrc = amdFrcOutput != nullptr && phaseCount == 1 && SDL_fabsf(phases[0] - 0.5f) < 0.01f;
-
-    // The built-in engine estimates motion even when no frame is interpolated,
-    // so the next frame can use it as a prediction. With AMF, it only runs when
-    // other phases are needed, starting over if it skipped the previous frame.
+    // FSR 3.1 takes refined motion vectors from the pyramidal analyzer, then
+    // runs on D3D12 while the D3D11 context is unlocked so presentation stays smooth.
     bool builtInReady = false;
-    if (!m_AmdFrc || (phaseCount > 0 && !useAmdFrc)) {
+    ID3D11ShaderResourceView* fsrFgOutput = nullptr;
+    ID3D11ShaderResourceView* amdFrcOutput = nullptr;
+
+    if (m_TryFsrFg) {
+        builtInReady = m_FrameInterpolator->analyzeFrame();
+        m_FiAnalyzedPrevious = true;
+        fsrFgOutput = interpolateWithFsrFg(frame, !consecutive, elapsedMs);
+    }
+
+    bool useFsrFg = fsrFgOutput != nullptr && phaseCount == 1 && SDL_fabsf(phases[0] - 0.5f) < 0.01f;
+
+    if (!m_FsrFg) {
+        amdFrcOutput = interpolateWithAmdFrc(frame);
+    }
+
+    // AMD's interpolation only makes the frame halfway
+    bool useAmdFrc = !useFsrFg && amdFrcOutput != nullptr && phaseCount == 1 && SDL_fabsf(phases[0] - 0.5f) < 0.01f;
+
+    // When FSR 3.1 didn't already run the pyramidal analyzer, run it if needed
+    if (!m_TryFsrFg && (!m_AmdFrc || (phaseCount > 0 && !useAmdFrc))) {
         if (m_AmdFrc && !m_FiAnalyzedPrevious) {
             m_FrameInterpolator->reset();
         }
         builtInReady = m_FrameInterpolator->analyzeFrame();
         m_FiAnalyzedPrevious = true;
     }
-    else {
+    else if (!m_TryFsrFg) {
         m_FiAnalyzedPrevious = false;
     }
-    if (!useAmdFrc && !builtInReady) {
+
+    if (!useFsrFg && !useAmdFrc && !builtInReady) {
         phaseCount = 0;
         showDecoded = true;
     }
@@ -1070,7 +1092,10 @@ void D3D11VARenderer::renderInterpolatedFrame(AVFrame* frame)
         m_RenderDeviceContext->RSSetViewports(1, &videoViewport);
         m_RenderDeviceContext->OMSetRenderTargets(1, &target, nullptr);
         bindVertexBuffer(m_FiFullVertexBuffer, { -1.0f, -1.0f, 2.0f, 2.0f }, 1.0f, 1.0f);
-        if (useAmdFrc) {
+        if (useFsrFg) {
+            m_FrameInterpolator->drawTexture(fsrFgOutput);
+        }
+        else if (useAmdFrc) {
             m_FrameInterpolator->drawTexture(amdFrcOutput);
         }
         else {
@@ -1084,6 +1109,57 @@ void D3D11VARenderer::renderInterpolatedFrame(AVFrame* frame)
     m_FiPresenter->submit(slot, drawn, showDecoded || drawn < phaseCount, frame->pts);
 
     unlockContext(this);
+}
+
+ID3D11ShaderResourceView* D3D11VARenderer::interpolateWithFsrFg(AVFrame* frame, bool reset, float elapsedMs)
+{
+    if (m_TryFsrFg && (!m_FsrFg || frame->width != m_FsrFgWidth || frame->height != m_FsrFgHeight)) {
+        DXGI_SWAP_CHAIN_DESC1 swapChainDesc;
+        m_SwapChain->GetDesc1(&swapChainDesc);
+
+        m_FsrFg = std::make_unique<D3D11FsrFg>();
+        m_FsrFgWidth = frame->width;
+        m_FsrFgHeight = frame->height;
+        if (!m_FsrFg->initialize(m_RenderDevice.Get(), m_RenderDeviceContext.Get(),
+                                 swapChainDesc.Format, frame->width, frame->height)) {
+            SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                        "Frame interpolation: FSR 3.1 unavailable, falling back");
+            m_FsrFg.reset();
+            m_TryFsrFg = false;
+            m_TryAmdFrc = m_DecoderParams.allowAmdFrameInterpolation;
+            return nullptr;
+        }
+    }
+
+    if (!m_FsrFg) {
+        return nullptr;
+    }
+
+    // Export refined per-pixel motion vectors (with static HUD protection) and copy color into shared D3D11/D3D12 textures
+    m_FrameInterpolator->exportMotionVectors(m_FsrFg->motionUav());
+    uint64_t signalVal = m_FsrFg->prepareD3D11(m_FrameInterpolator->currentFrameTexture());
+    bool ready = false;
+
+    if (signalVal != 0) {
+        // Waiting longer than most of a stream frame would delay the stream
+        uint64_t timeoutUs = m_DecoderParams.frameRate > 0 ? 750000 / m_DecoderParams.frameRate : 14000;
+
+        unlockContext(this);
+        ready = m_FsrFg->dispatchAndWait(signalVal, reset, elapsedMs, timeoutUs);
+        lockContext(this);
+    }
+
+    if (m_FsrFg->hasFailed()) {
+        SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION,
+                    "Frame interpolation: FSR 3.1 keeps failing; falling back");
+        m_FsrFg.reset();
+        m_TryFsrFg = false;
+        m_TryAmdFrc = m_DecoderParams.allowAmdFrameInterpolation;
+        m_FrameInterpolator->reset();
+        return nullptr;
+    }
+
+    return ready ? m_FsrFg->outputSrv() : nullptr;
 }
 
 ID3D11ShaderResourceView* D3D11VARenderer::interpolateWithAmdFrc(AVFrame* frame)
@@ -1197,6 +1273,9 @@ const char* D3D11VARenderer::getFrameInterpolationEngine()
     }
     // The engine, and how its frames are paced (see D3D11FiPresenter)
     bool timed = m_FiPresenter && m_FiPresenter->isTimed();
+    if (m_FsrFg) {
+        return timed ? "FSR 3.1, TIMED" : "FSR 3.1, V-SYNC";
+    }
     if (m_AmdFrc) {
         return timed ? "AMD FRC, TIMED" : "AMD FRC, V-SYNC";
     }

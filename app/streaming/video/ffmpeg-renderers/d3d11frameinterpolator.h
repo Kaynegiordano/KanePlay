@@ -36,6 +36,10 @@ public:
     void drawCurrent();
     void drawTexture(ID3D11ShaderResourceView* texture);
 
+    // Exports refined per-pixel motion vectors (current -> previous, in pixels)
+    // into a full-resolution R16G16_FLOAT UAV for external engines like FSR 3.1.
+    void exportMotionVectors(ID3D11UnorderedAccessView* motionOut);
+
     // Forgets the previous frame, for example after the stream was interrupted
     void reset();
 
@@ -76,6 +80,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D11ComputeShader> m_PyramidShader;
     Microsoft::WRL::ComPtr<ID3D11ComputeShader> m_MotionShader;
     Microsoft::WRL::ComPtr<ID3D11ComputeShader> m_FilterShader;
+    Microsoft::WRL::ComPtr<ID3D11ComputeShader> m_MotionExportShader;
     Microsoft::WRL::ComPtr<ID3D11PixelShader> m_InterpolateShader;
     Microsoft::WRL::ComPtr<ID3D11PixelShader> m_BlitShader;
     Microsoft::WRL::ComPtr<ID3D11SamplerState> m_Sampler;

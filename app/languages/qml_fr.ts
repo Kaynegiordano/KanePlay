@@ -1614,6 +1614,14 @@
         <translation>Génération d’images</translation>
     </message>
     <message>
+        <source>Built-in frame generation (FSR 3.1)</source>
+        <translation>Génération d’images intégrée (FSR 3.1)</translation>
+    </message>
+    <message>
+        <source>Doubles the stream frame rate with AMD FidelityFX FSR 3.1 (e.g. 60 → 120 FPS). Works on AMD, NVIDIA and Intel.</source>
+        <translation>Double les images/s du flux avec AMD FidelityFX FSR 3.1 (ex. 60 → 120 i/s). Compatible AMD, NVIDIA et Intel.</translation>
+    </message>
+    <message>
         <source>Lossless Scaling</source>
         <translation>Lossless Scaling</translation>
     </message>

@@ -2,6 +2,7 @@
 
 #include "d3d11frameinterpolator.h"
 #include "d3d11amffrc.h"
+#include "d3d11fsrfg.h"
 #include "d3d11fipresenter.h"
 #include "ivrrframepresenter.h"
 #include "renderer.h"
@@ -74,6 +75,7 @@ private:
     void bindFrameInterpolationVertexBuffer(AVFrame* frame);
     void bindVertexBuffer(Microsoft::WRL::ComPtr<ID3D11Buffer>& vertexBuffer, const SDL_FRect& rect, float uMax, float vMax);
     HRESULT presentInterpolationFrame(ID3D11ShaderResourceView* frame, int width, int height, UINT syncInterval, UINT flags);
+    ID3D11ShaderResourceView* interpolateWithFsrFg(AVFrame* frame, bool reset, float elapsedMs);
     ID3D11ShaderResourceView* interpolateWithAmdFrc(AVFrame* frame);
     void captureInterpolatorFrame(AVFrame* frame);
     bool initializeVrrPresentReadyFence();
@@ -169,7 +171,13 @@ private:
     // Frame interpolation (shows an extra frame between each pair of decoded frames)
     std::unique_ptr<D3D11FrameInterpolator> m_FrameInterpolator;
 
-    // AMD's frame rate conversion (AMF FRC), set up for the video size
+    // AMD FidelityFX FSR 3.1 Frame Generation (D3D11 -> D3D12, cross-vendor)
+    bool m_TryFsrFg = false;
+    std::unique_ptr<D3D11FsrFg> m_FsrFg;
+    int m_FsrFgWidth = 0;
+    int m_FsrFgHeight = 0;
+
+    // AMD's frame rate conversion (AMF FRC), fallback when FSR 3.1 is unavailable
     bool m_TryAmdFrc = false;
     std::unique_ptr<D3D11AmfFrc> m_AmdFrc;
     int m_AmdFrcWidth = 0;

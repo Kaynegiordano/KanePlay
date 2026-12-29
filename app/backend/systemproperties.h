@@ -53,6 +53,9 @@ public:
     Q_INVOKABLE void waitForAsyncLoad();
     Q_INVOKABLE void refreshDisplays();
 
+    // Built-in AMD FidelityFX FSR 3.1 frame generation runtime availability
+    Q_INVOKABLE bool isFsrFrameGenAvailable();
+
     // Frame generation is left to Lossless Scaling, which KanePlay starts.
     // They return false if it can't be found or started.
     Q_INVOKABLE bool isLosslessScalingInstalled();

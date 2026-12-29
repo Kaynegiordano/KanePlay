@@ -441,7 +441,21 @@ QtObject {
                 def: function() { return false }
             },
 
-            // Frame generation, left to Lossless Scaling
+            // Built-in frame generation (AMD FidelityFX FSR 3.1, cross-vendor) and Lossless Scaling fallback
+            {
+                key: "frameInterpolation", category: "framegen", icon: "layers", type: "bool",
+                label: qsTr("Built-in frame generation (FSR 3.1)"),
+                desc: qsTr("Doubles the stream frame rate with AMD FidelityFX FSR 3.1 (e.g. 60 → 120 FPS). Works on AMD, NVIDIA and Intel."),
+                available: function() { return Qt.platform.os === "windows" && SystemProperties.isFsrFrameGenAvailable() },
+                get: function() { return StreamingPreferences.frameInterpolation },
+                set: function(value) {
+                    StreamingPreferences.frameInterpolation = value
+                    if (value && StreamingPreferences.losslessScaling) {
+                        StreamingPreferences.losslessScaling = false
+                    }
+                },
+                def: function() { return false }
+            },
             {
                 key: "losslessScaling", category: "framegen", icon: "layers", type: "bool",
                 label: qsTr("Lossless Scaling"),
@@ -452,6 +466,9 @@ QtObject {
                     StreamingPreferences.losslessScaling = value
                     // Ready before the stream, in the tray
                     if (value) {
+                        if (StreamingPreferences.frameInterpolation) {
+                            StreamingPreferences.frameInterpolation = false
+                        }
                         SystemProperties.startLosslessScaling()
                     }
                 },
@@ -859,7 +876,7 @@ QtObject {
     readonly property var profileKeys: [
         "autoResolution", "width", "height", "autoFps", "fps",
         "autoAdjustBitrate", "bitrateKbps", "videoCodecConfig", "enableHdr", "enableVsync", "framePacing",
-        "enableVrr", "enableYUV444", "audioConfig", "absoluteMouseMode", "gameOptimizations"
+        "enableVrr", "frameInterpolation", "enableYUV444", "audioConfig", "absoluteMouseMode", "gameOptimizations"
     ]
 
     // Applied through setResolution(), setFps() and the bitrate rules

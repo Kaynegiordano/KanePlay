@@ -422,11 +422,15 @@ win32:!winrt {
     # AMD AMF headers, for the driver's frame rate conversion
     INCLUDEPATH += $$PWD/../third_party/AMF/include
 
+    # AMD FidelityFX SDK headers, for FSR 3.1 Frame Generation (D3D11 -> D3D12)
+    INCLUDEPATH += $$PWD/../third_party/FidelityFX/api/include $$PWD/../third_party/FidelityFX/framegeneration/include
+
     SOURCES += \
         streaming/video/ffmpeg-renderers/dxva2.cpp \
         streaming/video/ffmpeg-renderers/d3d11va.cpp \
         streaming/video/ffmpeg-renderers/d3d11frameinterpolator.cpp \
         streaming/video/ffmpeg-renderers/d3d11amffrc.cpp \
+        streaming/video/ffmpeg-renderers/d3d11fsrfg.cpp \
         streaming/video/ffmpeg-renderers/d3d11fipresenter.cpp \
         streaming/video/ffmpeg-renderers/pacer/dxvsyncsource.cpp
 
@@ -435,6 +439,7 @@ win32:!winrt {
         streaming/video/ffmpeg-renderers/d3d11va.h \
         streaming/video/ffmpeg-renderers/d3d11frameinterpolator.h \
         streaming/video/ffmpeg-renderers/d3d11amffrc.h \
+        streaming/video/ffmpeg-renderers/d3d11fsrfg.h \
         streaming/video/ffmpeg-renderers/d3d11fipresenter.h \
         streaming/video/ffmpeg-renderers/pacer/dxvsyncsource.h
 }

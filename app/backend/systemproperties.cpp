@@ -16,6 +16,9 @@
 #include "streaming/session.h"
 #include "streaming/streamutils.h"
 #include "streaming/losslessscaling.h"
+#ifdef Q_OS_WIN32
+#include "streaming/video/ffmpeg-renderers/d3d11fsrfg.h"
+#endif
 
 #ifdef Q_OS_WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -134,6 +137,15 @@ SystemProperties::SystemProperties()
 SystemProperties::~SystemProperties()
 {
     waitForAsyncLoad();
+}
+
+bool SystemProperties::isFsrFrameGenAvailable()
+{
+#ifdef Q_OS_WIN32
+    return D3D11FsrFg::isRuntimePresent();
+#else
+    return false;
+#endif
 }
 
 bool SystemProperties::isLosslessScalingInstalled()

@@ -1119,8 +1119,9 @@ bool Session::initialize(QQuickWindow* qtWindow)
         m_FullScreenFlag = SDL_WINDOW_FULLSCREEN_DESKTOP;
     }
 
-    // Lossless Scaling draws over a window, which exclusive fullscreen doesn't allow
-    m_UseLosslessScaling = m_Preferences->losslessScaling && !LosslessScaling::installedExe().isEmpty();
+    // Lossless Scaling draws over a window, which exclusive fullscreen doesn't allow.
+    // Never combine it with built-in FSR 3.1 frame generation.
+    m_UseLosslessScaling = !m_Preferences->frameInterpolation && m_Preferences->losslessScaling && !LosslessScaling::installedExe().isEmpty();
     if (m_UseLosslessScaling) {
         m_FullScreenFlag = SDL_WINDOW_FULLSCREEN_DESKTOP;
     }
